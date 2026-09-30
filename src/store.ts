@@ -125,6 +125,12 @@ interface AppState {
   removeChainPrompt: (deskId: string, windowId: string, index: number) => void;
   shiftChainPrompt: (deskId: string, windowId: string) => string | null;
   bringToFront: (deskId: string, id: string) => void;
+  // Creates an empty plain Group (no member windows yet) and returns its id
+  // synchronously — used when a window needs to join a *new* group without
+  // also creating the sibling windows in one shot (unlike addWindowGroup /
+  // groupSelectedWindows, which always create group + members together).
+  // See openGroupedFromCodeViewer in apps.ts.
+  createGroup: (deskId: string, name?: string) => string;
   renameGroup: (deskId: string, groupId: string, name: string) => void;
   removeGroup: (deskId: string, groupId: string) => void;
   assignGroup: (deskId: string, windowId: string, groupId: string | null) => void;
@@ -549,6 +555,28 @@ export const useStore = create<AppState>((set, get) => ({
         };
       })
     })),
+
+  createGroup: (deskId, name) => {
+    const groupId = uid();
+    set((s) => ({
+      desks: s.desks.map((d) =>
+        d.id === deskId
+          ? {
+              ...d,
+              groups: [
+                ...d.groups,
+                {
+                  id: groupId,
+                  name: name?.trim() || `Group ${d.groups.length + 1}`,
+                  color: GROUP_COLORS[d.groups.length % GROUP_COLORS.length]
+                }
+              ]
+            }
+          : d
+      )
+    }));
+    return groupId;
+  },
 
   renameGroup: (deskId, groupId, name) =>
     set((s) => ({

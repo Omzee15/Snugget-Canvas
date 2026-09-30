@@ -69,6 +69,7 @@ export function windowIconSrc(win: WindowNode): string | null {
     case 'image':
       return ICONS.preview;
     case 'native':
+    case 'code':
       return ICONS.vscode;
     case 'blank':
     case 'devtools':

@@ -14,6 +14,9 @@ contextBridge.exposeInMainWorld('snugget', {
   getMemory: () => ipcRenderer.invoke('sys:memory'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   listDirectory: (dirPath) => ipcRenderer.invoke('fs:list-dir', dirPath),
+  readCodeDir: (dirPath) => ipcRenderer.invoke('fs:read-dir', dirPath),
+  readCodeFile: (filePath) => ipcRenderer.invoke('fs:read-file', filePath),
+  writeCodeFile: (filePath, content) => ipcRenderer.invoke('fs:write-file', { path: filePath, content }),
   createTerminal: (cols, rows, cwd, accountId) =>
     ipcRenderer.invoke('terminal:create', { cols, rows, cwd, accountId }),
   sendTerminalInput: (id, input) => ipcRenderer.send('terminal:input', { id, input }),

@@ -30,7 +30,7 @@ export interface ClaudeAccount {
 
 export interface WindowNode {
   id: string;
-  kind: 'web' | 'blank' | 'terminal' | 'text' | 'image' | 'native' | 'devtools' | 'empty';
+  kind: 'web' | 'blank' | 'terminal' | 'text' | 'image' | 'native' | 'devtools' | 'empty' | 'code';
   url: string;
   title: string;
   // Set once a user manually renames this window (see Sidebar.tsx) — while
@@ -74,6 +74,15 @@ export interface WindowNode {
   // For a 'devtools' window: the inspected window's id, used to look up its
   // live <webview> and re-attach on mount (e.g. after a reload/restore).
   devtoolsTargetId?: string;
+  // For a 'code' window (CodeViewer.tsx, a VS Code-style file tree + editor):
+  // the folder it's rooted at, the currently open file's absolute path, that
+  // file's last-saved content (used to detect unsaved changes across a
+  // remount/restore), and which tree folders are expanded — kept here so a
+  // restored session reopens looking the same as when the app quit.
+  codeRootDir?: string;
+  codeOpenPath?: string | null;
+  codeSavedContent?: string;
+  codeExpandedDirs?: string[];
   x: number;
   y: number;
   w: number;
@@ -151,7 +160,8 @@ export type BuiltinAppKind =
   | 'vscode'
   | 'windowGroup'
   | 'agentArmy'
-  | 'opencode';
+  | 'opencode'
+  | 'codeViewer';
 
 export interface Favorite {
   name: string;
@@ -177,6 +187,31 @@ export interface DirListing {
   path: string;
   parent: string | null;
   dirs: DirEntry[];
+}
+
+// Code viewer (CodeViewer.tsx) filesystem shapes — see fs:read-dir/read-file/
+// write-file in electron/main.cjs.
+export interface CodeEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+}
+
+export interface CodeDirListing {
+  path: string;
+  entries: CodeEntry[];
+  error?: string;
+}
+
+export interface CodeFileResult {
+  path: string;
+  content?: string;
+  error?: string;
+}
+
+export interface CodeWriteResult {
+  ok: boolean;
+  error?: string;
 }
 
 export interface PersistedState {
@@ -248,6 +283,9 @@ declare global {
       getMemory: () => Promise<MemoryInfo | null>;
       openExternal: (url: string) => void;
       listDirectory: (dirPath?: string) => Promise<DirListing>;
+      readCodeDir: (dirPath: string) => Promise<CodeDirListing>;
+      readCodeFile: (filePath: string) => Promise<CodeFileResult>;
+      writeCodeFile: (filePath: string, content: string) => Promise<CodeWriteResult>;
         createTerminal: (
           cols?: number,
           rows?: number,

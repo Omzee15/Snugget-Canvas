@@ -176,7 +176,12 @@ function openTerminal(
   isClaude?: boolean,
   claudeAccountId?: string,
   replaceId?: string,
-  agentKind?: WindowNode['agentKind']
+  agentKind?: WindowNode['agentKind'],
+  // Pre-set starting directory — when given (and pendingCwd is falsy), the
+  // PTY starts here directly instead of showing ClaudeDirPicker. Used by the
+  // code viewer's Claude/Terminal titlebar buttons (openGroupedFromCodeViewer
+  // below), which already know the exact folder to start in.
+  cwd?: string
 ): string | null {
   const s = useStore.getState();
   const desk = activeDesk(s);
@@ -195,6 +200,7 @@ function openTerminal(
     favicon: null,
     terminalId: null,
     initialCommand,
+    cwd,
     pendingCwd: pendingCwd || undefined,
     isClaude: isClaude || undefined,
     promptChain: isClaude || agentKind ? [] : undefined,
@@ -376,4 +382,100 @@ export function openNativeApp(
     groupId: null
   };
   s.addWindow(desk.id, node, replaceId);
+}
+
+// Opens a VS Code-style window: a file tree on the left, the selected file's
+// text on the right (CodeViewer.tsx). pendingCwd reuses ClaudeDirPicker (same
+// "which folder" UI Claude Code/OpenCode windows use) to choose codeRootDir
+// before the tree loads — kind stays 'empty' until a folder is picked so the
+// window looks like any other placeholder until then, then the picker's
+// caller flips it to 'code' with codeRootDir set (see openCodeViewerAt).
+export function requestCodeViewer(worldPos?: { x: number; y: number }, replaceId?: string) {
+  const s = useStore.getState();
+  const desk = activeDesk(s);
+  if (!desk) return;
+
+  const center = worldPos ?? canvasController.current?.screenCenterToWorld() ?? { x: 0, y: 0 };
+  const w = 1180;
+  const h = 760;
+  const cascade = worldPos ? 0 : (desk.windows.length % 6) * 36;
+
+  const node: Omit<WindowNode, 'sidebarOrder'> = {
+    id: uid(),
+    kind: 'terminal',
+    url: '',
+    title: 'Code',
+    favicon: null,
+    terminalId: null,
+    pendingCwd: true,
+    // Reuses the terminal directory-picker UI (ClaudeDirPicker) purely for
+    // its folder-chooser — see AppWindow.tsx, which renders CodeDirPicker
+    // instead of ClaudeDirPicker while node.kind is already 'code'. Starting
+    // as kind 'code' (not 'terminal') from the first frame means a restored
+    // window with pendingCwd never briefly renders as a terminal placeholder.
+    x: Math.round(center.x - w / 2 + cascade),
+    y: Math.round(center.y - h / 2 + cascade),
+    w,
+    h,
+    z: Math.max(0, ...desk.windows.map((win) => win.z)) + 1,
+    groupId: null
+  };
+  node.kind = 'code';
+  s.addWindow(desk.id, node, replaceId);
+}
+
+// Called once a folder is chosen for a pending 'code' window (CodeDirPicker).
+export function startCodeViewerAt(deskId: string, windowId: string, rootDir: string) {
+  useStore.getState().updateWindow(deskId, windowId, {
+    codeRootDir: rootDir,
+    codeExpandedDirs: [rootDir],
+    pendingCwd: false
+  });
+}
+
+// Puts `newWindowId` in the same group as `sourceWindowId`: joins its
+// existing group if it has one, otherwise creates a fresh group containing
+// both. Used by the code viewer's titlebar Claude/Terminal buttons so the
+// new window shows up as part of the same sidebar group as the editor it was
+// opened from, per Group in types.ts / assignGroup+createGroup in store.ts.
+function joinSourceGroup(deskId: string, sourceWindowId: string, newWindowId: string) {
+  const s = useStore.getState();
+  const desk = s.desks.find((d) => d.id === deskId);
+  const source = desk?.windows.find((w) => w.id === sourceWindowId);
+  const groupId = source?.groupId ?? s.createGroup(deskId, source?.title || 'Code');
+  if (!source?.groupId) s.assignGroup(deskId, sourceWindowId, groupId);
+  s.assignGroup(deskId, newWindowId, groupId);
+}
+
+// Code viewer titlebar buttons (CodeViewer.tsx): open a Claude Code or plain
+// Terminal window rooted at the same folder as the editor, grouped with it
+// (see joinSourceGroup) — opens beside the editor rather than replacing it,
+// same "new window, same group" behavior for both entry points.
+export function openClaudeFromCodeViewer(deskId: string, sourceWindowId: string, cwd: string) {
+  const s = useStore.getState();
+  const desk = s.desks.find((d) => d.id === deskId);
+  const source = desk?.windows.find((w) => w.id === sourceWindowId);
+  const worldPos = source ? { x: source.x + source.w + 40, y: source.y } : undefined;
+  const defaultClaudeAccountId = s.defaultClaudeAccountId ?? undefined;
+  const newId = openTerminal(
+    'Claude Code',
+    'claude',
+    worldPos,
+    false,
+    true,
+    defaultClaudeAccountId,
+    undefined,
+    undefined,
+    cwd
+  );
+  if (newId) joinSourceGroup(deskId, sourceWindowId, newId);
+}
+
+export function openTerminalFromCodeViewer(deskId: string, sourceWindowId: string, cwd: string) {
+  const s = useStore.getState();
+  const desk = s.desks.find((d) => d.id === deskId);
+  const source = desk?.windows.find((w) => w.id === sourceWindowId);
+  const worldPos = source ? { x: source.x + source.w + 40, y: source.y + source.h * 0.35 } : undefined;
+  const newId = openTerminal('Terminal', null, worldPos, false, false, undefined, undefined, undefined, cwd);
+  if (newId) joinSourceGroup(deskId, sourceWindowId, newId);
 }

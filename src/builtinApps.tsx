@@ -5,6 +5,7 @@ import {
   openNativeTerminal,
   openTextBox,
   requestClaudeTerminal,
+  requestCodeViewer,
   requestOpenCodeTerminal
 } from './apps';
 import { useStore } from './store';
@@ -45,6 +46,7 @@ export const BUILTIN_ITEMS: {
   { name: 'Terminal', icon: TERMINAL_ICON, action: openNativeTerminal, kind: 'terminal' },
   { name: 'Claude Code', icon: CLAUDE_ICON, action: requestClaudeTerminal, kind: 'claude' },
   { name: 'OpenCode', icon: OPENCODE_ICON, action: requestOpenCodeTerminal, kind: 'opencode' },
+  { name: 'Code Viewer', icon: VSCODE_ICON, action: requestCodeViewer, kind: 'codeViewer' },
   { name: 'Text box', icon: TEXT_ICON, action: openTextBox, kind: 'text' },
   {
     name: 'Window group',
@@ -68,7 +70,8 @@ export const BUILTIN_ICON: Record<BuiltinAppKind, ReactNode> = {
   vscode: VSCODE_ICON,
   windowGroup: WINDOW_GROUP_ICON,
   agentArmy: AGENT_ARMY_ICON,
-  opencode: OPENCODE_ICON
+  opencode: OPENCODE_ICON,
+  codeViewer: VSCODE_ICON
 };
 
 export const builtinUrl = (kind: BuiltinAppKind) => `app:${kind}`;

@@ -1,55 +1,36 @@
 {
   "schemaVersion": 1,
-  "ok": false,
+  "ok": true,
   "command": "finalize",
-  "status": "fail",
+  "status": "pass",
   "type": "architecture",
   "quality": "showcase",
   "specification": {
     "path": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/candidate.json",
-    "sha256": "1cb8521ef8adb622bf55358a3ddffc87f0921a35a8a72f674302bf1878ad6067",
-    "bytes": 8762
+    "sha256": "866a567cd358aad38b65090161c16d67da0edce54ac0c37ed2cd262b6b032cfa",
+    "bytes": 8711
   },
   "artifact": {
-    "path": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/snugget-canvas.architecture.html"
+    "path": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/snugget-canvas.architecture.html",
+    "sha256": "79e063f000f820acb84cc0e53e70df288d06071f960b24e4eb97f7223267e0ba",
+    "bytes": 788457
   },
   "gates": {
-    "validate": "fail",
-    "deliver": "not-run",
-    "check": "not-run",
-    "browser-check": "not-run"
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
   },
-  "failedStage": "validate",
-  "diagnostics": [
-    {
-      "code": "repository-evidence/file-missing",
-      "severity": "error",
-      "message": "/components/4/sources/0/path does not identify a file at revision c11f6a9f149ba62cdd8698a4dae5dfffea84d063.",
-      "subject": {
-        "surface": "repository-evidence",
-        "path": "/components/4/sources/0/path",
-        "diagramType": "architecture",
-        "collection": "components",
-        "nodeId": "armyLogic",
-        "componentId": "armyLogic"
-      },
-      "evidence": {
-        "sourcePath": "src/army.ts",
-        "revision": "c11f6a9f149ba62cdd8698a4dae5dfffea84d063"
-      },
-      "supportedFixes": [
-        "use a file path that exists at the pinned revision"
-      ]
-    }
-  ],
+  "diagnostics": [],
   "diagnosticSummary": {
-    "total": 1,
-    "shown": 1,
+    "total": 0,
+    "shown": 0,
     "truncated": false
   },
   "evidence": {
     "receipt": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/snugget-canvas.architecture.finalize.json",
-    "summaryReceipt": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/snugget-canvas.architecture.finalize-summary.json"
+    "summaryReceipt": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/snugget-canvas.architecture.finalize-summary.json",
+    "browserCheckReceipt": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/snugget-canvas.architecture.browser-check.json"
   },
   "update": {
     "status": "current",
@@ -62,11 +43,209 @@
     "noticeText": null
   },
   "visualReview": "not-requested",
-  "durationMs": 410,
-  "nextAction": {
-    "action": "edit-in-place",
-    "candidate": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/candidate.json",
-    "constraint": "Preserve all semantics and user-fixed geometry. Use references/architecture-layout-repair.md to choose a local repair or connected-scene reflow; edit the existing candidate.",
-    "then": "finalize-once"
+  "durationMs": 4540,
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 3,
+      "routesOverSuggestedBends": 8,
+      "routesOverSuggestedStretch": 2
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "renderer-preload",
+            "from": "renderer",
+            "to": "preload",
+            "label": "snugget.* bridge calls",
+            "collectionIndex": 5,
+            "artifactIndex": 6
+          },
+          "right": {
+            "id": "main-renderer-req",
+            "from": "main",
+            "to": "renderer",
+            "label": "army:request",
+            "collectionIndex": 18,
+            "artifactIndex": 19
+          },
+          "point": [
+            527,
+            552
+          ],
+          "sharedNode": "renderer"
+        },
+        {
+          "left": {
+            "id": "main-state",
+            "from": "main",
+            "to": "stateFile",
+            "label": "state:load / state:save",
+            "collectionIndex": 8,
+            "artifactIndex": 9
+          },
+          "right": {
+            "id": "main-google",
+            "from": "main",
+            "to": "googleAuth",
+            "label": "google:signin/status",
+            "collectionIndex": 11,
+            "artifactIndex": 12
+          },
+          "point": [
+            1157,
+            436.0000000000002
+          ],
+          "sharedNode": "main"
+        },
+        {
+          "left": {
+            "id": "main-pty",
+            "from": "main",
+            "to": "ptyShell",
+            "label": "pty.spawn(shell)",
+            "collectionIndex": 9,
+            "artifactIndex": 10
+          },
+          "right": {
+            "id": "main-google",
+            "from": "main",
+            "to": "googleAuth",
+            "label": "google:signin/status",
+            "collectionIndex": 11,
+            "artifactIndex": 12
+          },
+          "point": [
+            1171,
+            436.0000000000002
+          ],
+          "sharedNode": "main"
+        }
+      ],
+      "detours": [
+        {
+          "relationship": {
+            "id": "canvas-webview",
+            "from": "canvas",
+            "to": "webview",
+            "label": "web window kind",
+            "collectionIndex": 1,
+            "artifactIndex": 2
+          },
+          "bends": 3,
+          "stretch": 1.284
+        },
+        {
+          "relationship": {
+            "id": "canvas-terminal",
+            "from": "canvas",
+            "to": "terminalUi",
+            "label": "terminal window kind",
+            "collectionIndex": 3,
+            "artifactIndex": 4
+          },
+          "bends": 3,
+          "stretch": 1.221
+        },
+        {
+          "relationship": {
+            "id": "renderer-preload",
+            "from": "renderer",
+            "to": "preload",
+            "label": "snugget.* bridge calls",
+            "collectionIndex": 5,
+            "artifactIndex": 6
+          },
+          "bends": 4,
+          "stretch": 1.66
+        },
+        {
+          "relationship": {
+            "id": "main-google",
+            "from": "main",
+            "to": "googleAuth",
+            "label": "google:signin/status",
+            "collectionIndex": 11,
+            "artifactIndex": 12
+          },
+          "bends": 4,
+          "stretch": 1.605,
+          "directCorridorBlockers": [
+            {
+              "id": "stateFile",
+              "label": "snugget-state.json",
+              "box": [
+                1070,
+                300,
+                160,
+                60
+              ]
+            }
+          ]
+        },
+        {
+          "relationship": {
+            "id": "main-armybus",
+            "from": "main",
+            "to": "armyBus",
+            "label": "startArmyBus(mainWindow)",
+            "collectionIndex": 13,
+            "artifactIndex": 14
+          },
+          "bends": 4,
+          "stretch": 1.305
+        },
+        {
+          "relationship": {
+            "id": "armybus-armycli",
+            "from": "armyBus",
+            "to": "armyCli",
+            "label": "writes CLI script + port/secret",
+            "collectionIndex": 14,
+            "artifactIndex": 15
+          },
+          "bends": 4,
+          "stretch": 1.286
+        },
+        {
+          "relationship": {
+            "id": "armybus-main",
+            "from": "armyBus",
+            "to": "main",
+            "label": "army:request over webContents",
+            "collectionIndex": 17,
+            "artifactIndex": 18
+          },
+          "bends": 4,
+          "stretch": 1.305
+        },
+        {
+          "relationship": {
+            "id": "armylogic-renderer-resp",
+            "from": "armyLogic",
+            "to": "preload",
+            "label": "armyRespond(reqId, text)",
+            "collectionIndex": 20,
+            "artifactIndex": 21
+          },
+          "bends": 3,
+          "stretch": 1.226
+        }
+      ],
+      "truncated": false
+    },
+    "hints": [
+      "renderer → preload and main → renderer cross next to renderer: move node preload or main so the two reach renderer from different sides (for example one level with it, one directly above or below it).",
+      "main → stateFile and main → googleAuth cross next to main: move node stateFile or googleAuth so the two reach main from different sides (for example one level with it, one directly above or below it).",
+      "main → ptyShell and main → googleAuth cross next to main: move node ptyShell or googleAuth so the two reach main from different sides (for example one level with it, one directly above or below it).",
+      "canvas → webview needs 3 bends: move node canvas or webview so they share a row or column with matching centers, or sit diagonally with a clear corner.",
+      "canvas → terminalUi needs 3 bends: move node canvas or terminalUi so they share a row or column with matching centers, or sit diagonally with a clear corner.",
+      "renderer → preload needs 4 bends: move node renderer or preload so they share a row or column with matching centers, or sit diagonally with a clear corner.",
+      "main → armyBus needs 4 bends: move node main or armyBus so they share a row or column with matching centers, or sit diagonally with a clear corner.",
+      "armyBus → armyCli needs 4 bends: move node armyBus or armyCli so they share a row or column with matching centers, or sit diagonally with a clear corner."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
   }
 }

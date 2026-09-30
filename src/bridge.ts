@@ -1,5 +1,8 @@
 import type { ArmyRequest } from './army';
 import type {
+  CodeDirListing,
+  CodeFileResult,
+  CodeWriteResult,
   DebuggerEventPayload,
   DirListing,
   MemoryInfo,
@@ -17,6 +20,12 @@ interface SnuggetBridge {
   getMemory: () => Promise<MemoryInfo | null>;
   openExternal: (url: string) => void;
   listDirectory: (dirPath?: string) => Promise<DirListing>;
+  // Code viewer (CodeViewer.tsx) — full file+dir listing per folder, and
+  // plain-text read/write, distinct from listDirectory above (dirs only,
+  // used by the Claude/OpenCode "which folder" picker).
+  readCodeDir: (dirPath: string) => Promise<CodeDirListing>;
+  readCodeFile: (filePath: string) => Promise<CodeFileResult>;
+  writeCodeFile: (filePath: string, content: string) => Promise<CodeWriteResult>;
   createTerminal: (
     cols?: number,
     rows?: number,
@@ -56,6 +65,9 @@ export const snugget: SnuggetBridge = window.snugget ?? {
   getMemory: async () => null,
   openExternal: () => {},
   listDirectory: async () => ({ path: '', parent: null, dirs: [] }),
+  readCodeDir: async () => ({ path: '', entries: [] }),
+  readCodeFile: async () => ({ path: '', error: 'not available outside Electron' }),
+  writeCodeFile: async () => ({ ok: false, error: 'not available outside Electron' }),
   createTerminal: async () => ({ id: '', output: '' }),
   sendTerminalInput: () => {},
   resizeTerminal: () => {},

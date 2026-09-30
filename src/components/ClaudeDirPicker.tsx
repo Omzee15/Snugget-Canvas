@@ -6,6 +6,13 @@ import type { DirListing, WindowNode } from '../types';
 interface Props {
   deskId: string;
   node: WindowNode;
+  // Overrides for a non-Claude use of this same "pick a folder" UI — the
+  // code viewer (CodeViewer.tsx/requestCodeViewer in apps.ts) reuses this
+  // component wholesale rather than duplicating the browse/recents UI, just
+  // swapping what "choosing" a folder means and what the window is called.
+  heading?: string;
+  confirmLabel?: string;
+  onChoose?: (path: string) => void;
 }
 
 const FOLDER_ICON = (
@@ -25,7 +32,7 @@ function shortenPath(p: string): string {
 // Shown in place of the terminal until a directory is chosen — lives inside
 // the window's own content area (not a separate overlay/dialog) so a new
 // Claude Code window looks and behaves like any other window from the start.
-export function ClaudeDirPicker({ deskId, node }: Props) {
+export function ClaudeDirPicker({ deskId, node, heading, confirmLabel, onChoose }: Props) {
   const lastDir = useStore((s) => s.lastClaudeDir);
   const recents = useStore((s) => s.recentClaudeDirs);
   const [dir, setDir] = useState(lastDir);
@@ -35,6 +42,10 @@ export function ClaudeDirPicker({ deskId, node }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const startAt = (path: string) => {
+    if (onChoose) {
+      onChoose(path);
+      return;
+    }
     const s = useStore.getState();
     s.setLastClaudeDir(path);
     if (path) s.addRecentClaudeDir(path);
@@ -76,7 +87,7 @@ export function ClaudeDirPicker({ deskId, node }: Props) {
       <div className="claude-dir-picker-inner">
         {!browsing ? (
           <>
-            <div className="claude-dir-picker-title">Start {node.title || 'Claude Code'} in…</div>
+            <div className="claude-dir-picker-title">{heading ?? `Start ${node.title || 'Claude Code'} in…`}</div>
             <div className="claude-dir-row">
               <input
                 autoFocus
@@ -117,7 +128,7 @@ export function ClaudeDirPicker({ deskId, node }: Props) {
                 Cancel
               </button>
               <button className="claude-dir-start" onClick={start} onPointerDown={stop}>
-                Start
+                {confirmLabel ?? 'Start'}
               </button>
             </div>
           </>

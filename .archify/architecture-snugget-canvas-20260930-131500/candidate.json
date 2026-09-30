@@ -8,7 +8,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/Omzee15/Snugget-Canvas.git",
-      "revision": "c11f6a9f149ba62cdd8698a4dae5dfffea84d063",
+      "revision": "eceaa535cd70e7abd4a98d6d81a4739b82d5e63e",
       "provider": "github",
       "link_mode": "local-only"
     }
@@ -22,37 +22,37 @@
     { "id": "canvas", "type": "frontend", "label": "CanvasView", "sublabel": "AppWindow / Sidebar / Dock", "pos": [260, 300], "size": [160, 64],
       "sources": [{ "path": "src/components/CanvasView.tsx", "line": 1, "end_line": 1 }, { "path": "src/components/AppWindow.tsx", "line": 1, "end_line": 1 }] },
 
-    { "id": "terminalUi", "type": "frontend", "label": "Terminal.tsx", "sublabel": "xterm.js session", "pos": [500, 300], "size": [150, 64],
+    { "id": "terminalUi", "type": "frontend", "label": "Terminal.tsx", "sublabel": "xterm.js session", "pos": [530, 300], "size": [150, 64],
       "sources": [{ "path": "src/components/Terminal.tsx", "line": 117, "end_line": 145 }] },
 
-    { "id": "armyLogic", "type": "frontend", "label": "army.ts", "sublabel": "routing, links, briefing", "pos": [500, 460], "size": [150, 64],
+    { "id": "armyLogic", "type": "frontend", "label": "army.ts", "sublabel": "routing, links, briefing", "pos": [530, 460], "size": [150, 64],
       "sources": [{ "path": "src/army.ts", "line": 216, "end_line": 300 }, { "path": "src/army.ts", "line": 571, "end_line": 649 }] },
 
-    { "id": "preload", "type": "backend", "label": "preload.cjs", "sublabel": "contextBridge", "pos": [730, 460], "size": [150, 64],
+    { "id": "preload", "type": "backend", "label": "preload.cjs", "sublabel": "contextBridge", "pos": [800, 460], "size": [150, 64],
       "sources": [{ "path": "electron/preload.cjs", "line": 9, "end_line": 62 }] },
 
-    { "id": "main", "type": "backend", "label": "Electron main", "sublabel": "main.cjs · window + IPC", "pos": [960, 460], "size": [160, 68],
+    { "id": "main", "type": "backend", "label": "Electron main", "sublabel": "main.cjs · window + IPC", "pos": [1070, 460], "size": [160, 68],
       "sources": [{ "path": "electron/main.cjs", "line": 197, "end_line": 220 }, { "path": "electron/main.cjs", "line": 362, "end_line": 460 }] },
 
-    { "id": "stateFile", "type": "database", "label": "snugget-state.json", "sublabel": "userData dir", "pos": [960, 300], "size": [160, 60],
+    { "id": "stateFile", "type": "database", "label": "snugget-state.json", "sublabel": "userData dir", "pos": [1070, 300], "size": [160, 60],
       "sources": [{ "path": "electron/main.cjs", "line": 195, "end_line": 195 }, { "path": "electron/main.cjs", "line": 515, "end_line": 522 }] },
 
-    { "id": "ptyShell", "type": "external", "label": "node-pty shell", "sublabel": "zsh/bash -i", "pos": [1200, 300], "size": [150, 64],
+    { "id": "ptyShell", "type": "external", "label": "node-pty shell", "sublabel": "zsh/bash -i", "pos": [1330, 300], "size": [150, 64],
       "sources": [{ "path": "electron/main.cjs", "line": 132, "end_line": 163 }] },
 
-    { "id": "agentCli", "type": "external", "label": "Agent CLI", "sublabel": "Claude / Codex / Gemini / OpenCode", "pos": [1200, 460], "size": [160, 68],
+    { "id": "agentCli", "type": "external", "label": "Agent CLI", "sublabel": "Claude / Codex / Gemini / OpenCode", "pos": [1330, 460], "size": [180, 68],
       "sources": [{ "path": "src/army.ts", "line": 47, "end_line": 66 }] },
 
-    { "id": "armyBus", "type": "backend", "label": "army-bus.cjs", "sublabel": "127.0.0.1 HTTP relay", "pos": [960, 620], "size": [160, 68],
+    { "id": "armyBus", "type": "backend", "label": "army-bus.cjs", "sublabel": "127.0.0.1 HTTP relay", "pos": [1070, 630], "size": [180, 68],
       "sources": [{ "path": "electron/army-bus.cjs", "line": 126, "end_line": 178 }] },
 
-    { "id": "armyCli", "type": "external", "label": "snugget-army CLI", "sublabel": "written to scripts dir", "pos": [1200, 620], "size": [160, 64],
+    { "id": "armyCli", "type": "external", "label": "snugget-army CLI", "sublabel": "written to scripts dir", "pos": [1360, 630], "size": [180, 64],
       "sources": [{ "path": "electron/army-bus.cjs", "line": 65, "end_line": 124 }] },
 
-    { "id": "googleAuth", "type": "backend", "label": "google-auth.cjs", "sublabel": "OAuth token store", "pos": [960, 130], "size": [160, 64],
+    { "id": "googleAuth", "type": "backend", "label": "google-auth.cjs", "sublabel": "OAuth token store", "pos": [1070, 130], "size": [160, 64],
       "sources": [{ "path": "electron/main.cjs", "line": 414, "end_line": 424 }] },
 
-    { "id": "nativeMirror", "type": "backend", "label": "native-mirror.cjs", "sublabel": "ScreenCaptureKit mirror", "pos": [730, 130], "size": [160, 64],
+    { "id": "nativeMirror", "type": "backend", "label": "native-mirror.cjs", "sublabel": "ScreenCaptureKit mirror", "pos": [800, 130], "size": [160, 64],
       "sources": [{ "path": "electron/main.cjs", "line": 444, "end_line": 460 }] },
 
     { "id": "webview", "type": "frontend", "label": "Electron webview", "sublabel": "persist:apps partition", "pos": [40, 300], "size": [150, 64],
@@ -70,7 +70,7 @@
     { "id": "terminal-army", "from": "terminalUi", "to": "armyLogic", "label": "agent idle/busy scan", "fromSide": "bottom", "toSide": "top" },
 
     { "id": "renderer-preload", "from": "renderer", "to": "preload", "label": "snugget.* bridge calls", "variant": "emphasis" },
-    { "id": "terminal-preload", "from": "terminalUi", "to": "preload", "label": "createTerminal / sendInput", "fromSide": "right", "toSide": "top", "via": [[890, 260], [890, 420]] },
+    { "id": "terminal-preload", "from": "terminalUi", "to": "preload", "label": "createTerminal / sendInput", "fromSide": "bottom", "toSide": "top" },
 
     { "id": "preload-main-ipc", "from": "preload", "to": "main", "label": "ipcRenderer.invoke/send", "variant": "emphasis" },
     { "id": "main-state", "from": "main", "to": "stateFile", "label": "state:load / state:save", "fromSide": "top", "toSide": "bottom" },
@@ -81,11 +81,11 @@
     { "id": "main-mirror", "from": "main", "to": "nativeMirror", "label": "native:open/close", "fromSide": "top", "toSide": "bottom" },
 
     { "id": "main-armybus", "from": "main", "to": "armyBus", "label": "startArmyBus(mainWindow)", "fromSide": "bottom", "toSide": "top" },
-    { "id": "armybus-armycli", "from": "armyBus", "to": "armyCli", "label": "writes CLI script + port/secret", "fromSide": "right", "toSide": "left" },
+    { "id": "armybus-armycli", "from": "armyBus", "to": "armyCli", "label": "writes CLI script + port/secret", "fromSide": "right", "toSide": "left", "labelAt": [1274, 712] },
     { "id": "agentcli-armycli", "from": "agentCli", "to": "armyCli", "label": "shell tool runs it", "fromSide": "bottom", "toSide": "top" },
-    { "id": "armycli-armybus", "from": "armyCli", "to": "armyBus", "label": "POST /v1/send, /v1/reply …", "variant": "dashed", "fromSide": "bottom", "toSide": "bottom", "via": [[1280, 700], [1040, 700]] },
+    { "id": "armycli-armybus", "from": "armyCli", "to": "armyBus", "label": "POST /v1/send, /v1/reply …", "variant": "dashed", "fromSide": "bottom", "toSide": "bottom", "labelDy": 54 },
     { "id": "armybus-main", "from": "armyBus", "to": "main", "label": "army:request over webContents", "fromSide": "top", "toSide": "bottom" },
-    { "id": "main-renderer-req", "from": "main", "to": "renderer", "label": "army:request", "variant": "dashed", "fromSide": "left", "toSide": "bottom", "via": [[880, 500], [880, 560], [340, 560]] },
+    { "id": "main-renderer-req", "from": "main", "to": "renderer", "label": "army:request", "variant": "dashed", "fromSide": "bottom", "toSide": "bottom", "labelDy": 130 },
     { "id": "renderer-armylogic-route", "from": "renderer", "to": "armyLogic", "label": "handleArmyRequest()" },
     { "id": "armylogic-renderer-resp", "from": "armyLogic", "to": "preload", "label": "armyRespond(reqId, text)", "variant": "dashed", "fromSide": "top", "toSide": "left" }
   ],

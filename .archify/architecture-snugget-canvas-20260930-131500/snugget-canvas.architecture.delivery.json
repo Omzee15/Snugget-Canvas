@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "f84f4cef-e5b4-4eea-b86e-6de5c5f1951e",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/candidate.json",
+  "output": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/snugget-canvas.architecture.html",
+  "specification": {
+    "sha256": "866a567cd358aad38b65090161c16d67da0edce54ac0c37ed2cd262b6b032cfa",
+    "bytes": 8711
+  },
+  "artifact": {
+    "sha256": "79e063f000f820acb84cc0e53e70df288d06071f960b24e4eb97f7223267e0ba",
+    "bytes": 788457
+  }
+}

@@ -411,6 +411,65 @@ ipcMain.handle('fs:list-dir', (_event, dirPath) => {
   };
 });
 
+// Backs the code viewer's file tree (CodeViewer.tsx) — unlike fs:list-dir
+// above (directories only, for the Claude/OpenCode "which folder" picker),
+// this lists both files and directories for one folder at a time; the tree
+// expands lazily node-by-node rather than walking the whole project up
+// front, so it stays cheap in a large repo and never touches node_modules
+// unless the user actually opens it.
+const CODE_VIEWER_SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.turbo']);
+ipcMain.handle('fs:read-dir', (_event, dirPath) => {
+  let entries = [];
+  try {
+    entries = fs
+      .readdirSync(dirPath, { withFileTypes: true })
+      .filter((entry) => !entry.name.startsWith('.') || entry.name === '.env')
+      .filter((entry) => !(entry.isDirectory() && CODE_VIEWER_SKIP_DIRS.has(entry.name)))
+      .map((entry) => ({
+        name: entry.name,
+        path: path.join(dirPath, entry.name),
+        isDir: entry.isDirectory()
+      }))
+      .sort((a, b) => (a.isDir === b.isDir ? a.name.localeCompare(b.name) : a.isDir ? -1 : 1));
+  } catch (err) {
+    return { path: dirPath, entries: [], error: String(err?.message || err) };
+  }
+  return { path: dirPath, entries };
+});
+
+// 4MB is comfortably past any real source file and keeps a huge binary
+// accidentally opened in the viewer from freezing the renderer on a giant
+// string.
+const CODE_VIEWER_MAX_BYTES = 4 * 1024 * 1024;
+ipcMain.handle('fs:read-file', (_event, filePath) => {
+  try {
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile()) return { path: filePath, error: 'Not a file' };
+    if (stat.size > CODE_VIEWER_MAX_BYTES) {
+      return { path: filePath, error: `File is too large to open (${Math.round(stat.size / 1024 / 1024)}MB)` };
+    }
+    const buf = fs.readFileSync(filePath);
+    // Cheap binary sniff: a NUL byte in the first 8KB is not valid UTF-8 text
+    // — better to say so than to render a garbled editor full of replacement
+    // characters the user might then save back over the real file.
+    if (buf.subarray(0, 8192).includes(0)) {
+      return { path: filePath, error: 'Binary file — cannot display as text' };
+    }
+    return { path: filePath, content: buf.toString('utf8') };
+  } catch (err) {
+    return { path: filePath, error: String(err?.message || err) };
+  }
+});
+
+ipcMain.handle('fs:write-file', (_event, { path: filePath, content }) => {
+  try {
+    fs.writeFileSync(filePath, content, 'utf8');
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) };
+  }
+});
+
 ipcMain.handle('google:signin', async () => {
   try {
     return await googleAuth.signIn();

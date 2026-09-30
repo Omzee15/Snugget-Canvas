@@ -1,15 +1,25 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { CHROME_UA, normalizeUrl, openDevToolsWindow, openInNativeBrowser, titleForUrl } from '../apps';
+import {
+  CHROME_UA,
+  normalizeUrl,
+  openClaudeFromCodeViewer,
+  openDevToolsWindow,
+  openInNativeBrowser,
+  openTerminalFromCodeViewer,
+  startCodeViewerAt,
+  titleForUrl
+} from '../apps';
 import { snugget } from '../bridge';
 import { canvasController } from '../canvasController';
 import { dragListen } from '../drag';
 import { formatCombo } from '../keybindings';
 import { activeDesk, uid, useStore } from '../store';
-import { windowIconSrc } from '../appIcons';
+import { ICONS, windowIconSrc } from '../appIcons';
 import { ArmyPorts, ArmyTitleControls } from './ArmyControls';
 import { ClaudeAccountAddConfirm } from './ClaudeAccountAddConfirm';
 import { ClaudeAccountBadge } from './ClaudeAccountBadge';
 import { ClaudeDirPicker } from './ClaudeDirPicker';
+import { CodeViewer } from './CodeViewer';
 import { DevToolsView } from './DevToolsView';
 import { NativeAppView } from './NativeAppView';
 import { PromptChain } from './PromptChain';
@@ -75,7 +85,8 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor, inA
   const isNative = node.kind === 'native';
   const isDevtools = node.kind === 'devtools';
   const isEmpty = node.kind === 'empty';
-  const isWebview = !isTerminal && !isText && !isImage && !isNative && !isDevtools && !isEmpty;
+  const isCode = node.kind === 'code';
+  const isWebview = !isTerminal && !isText && !isImage && !isNative && !isDevtools && !isEmpty && !isCode;
   const isArmyAgent = !!inArmy && isTerminal && !!node.agentKind;
   const selected = useStore(
     (s) =>
@@ -547,6 +558,32 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor, inA
                 {'</>'}
               </button>
             )}
+            {isCode && node.codeRootDir && !node.pendingCwd && (
+              <>
+                <button
+                  className="title-code-claude"
+                  title="Open Claude Code here (same group)"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openClaudeFromCodeViewer(deskId, node.id, node.codeRootDir!);
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <img src={ICONS.claude} alt="" draggable={false} />
+                </button>
+                <button
+                  className="title-code-terminal"
+                  title="Open Terminal here (same group)"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openTerminalFromCodeViewer(deskId, node.id, node.codeRootDir!);
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <img src={ICONS.terminal} alt="" draggable={false} />
+                </button>
+              </>
+            )}
             <button
               className="close"
               title="Close window"
@@ -625,6 +662,20 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor, inA
           <NativeAppView node={node} />
         ) : isDevtools ? (
           <DevToolsView deskId={deskId} node={node} />
+        ) : isCode ? (
+          <div className="code-shell">
+            {node.pendingCwd ? (
+              <ClaudeDirPicker
+                deskId={deskId}
+                node={node}
+                heading="Open a folder…"
+                confirmLabel="Open"
+                onChoose={(path) => startCodeViewerAt(deskId, node.id, path)}
+              />
+            ) : (
+              <CodeViewer deskId={deskId} node={node} />
+            )}
+          </div>
         ) : isEmpty ? (
           <button
             className="empty-slot"
