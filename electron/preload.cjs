@@ -14,7 +14,8 @@ contextBridge.exposeInMainWorld('snugget', {
   getMemory: () => ipcRenderer.invoke('sys:memory'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   listDirectory: (dirPath) => ipcRenderer.invoke('fs:list-dir', dirPath),
-  createTerminal: (cols, rows, cwd) => ipcRenderer.invoke('terminal:create', { cols, rows, cwd }),
+  createTerminal: (cols, rows, cwd, accountId) =>
+    ipcRenderer.invoke('terminal:create', { cols, rows, cwd, accountId }),
   sendTerminalInput: (id, input) => ipcRenderer.send('terminal:input', { id, input }),
   resizeTerminal: (id, cols, rows) => ipcRenderer.send('terminal:resize', { id, cols, rows }),
   destroyTerminal: (id) => ipcRenderer.invoke('terminal:destroy', id),
@@ -52,5 +53,11 @@ contextBridge.exposeInMainWorld('snugget', {
     ipcRenderer.on('debugger:event', listener);
     return () => ipcRenderer.removeListener('debugger:event', listener);
   },
+  onArmyRequest: (cb) => {
+    const listener = (_e, payload) => cb(payload);
+    ipcRenderer.on('army:request', listener);
+    return () => ipcRenderer.removeListener('army:request', listener);
+  },
+  armyRespond: (reqId, ok, text) => ipcRenderer.send('army:response', { reqId, ok, text }),
   webviewPreload
 });

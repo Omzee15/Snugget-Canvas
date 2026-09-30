@@ -9,6 +9,7 @@ const fs = require('fs');
 require('dotenv').config();
 const googleAuth = require('./google-auth.cjs');
 const nativeMirror = require('./native-mirror.cjs');
+const { startArmyBus } = require('./army-bus.cjs');
 
 let mainWindow = null;
 const terminalSessions = new Map();
@@ -118,7 +119,17 @@ function ensureOsc7ZdotDir(scriptsDir) {
   return dir;
 }
 
-function createTerminalSession(cols, rows, cwd) {
+// Isolates a registered Claude account's login/config away from the default
+// ~/.claude (and from every other account) via Claude Code's own
+// CLAUDE_CONFIG_DIR env var. The renderer only ever holds/generates the
+// opaque `accountId` (same as any other id in this app) — it never needs to
+// know this real path, which lives entirely on this side of the IPC
+// boundary, same spirit as ensurePromptChainScripts' userData-relative dir.
+function claudeAccountConfigDir(accountId) {
+  return path.join(app.getPath('userData'), 'claude-accounts', accountId);
+}
+
+function createTerminalSession(cols, rows, cwd, accountId) {
   const id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const shellPath = process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/sh');
   const startDir = cwd && fs.existsSync(cwd) ? cwd : app.getPath('home');
@@ -128,6 +139,14 @@ function createTerminalSession(cols, rows, cwd) {
   const env = isZsh
     ? { ...process.env, ZDOTDIR: ensureOsc7ZdotDir(scriptsDir) }
     : { ...process.env, PATH: `${scriptsDir}:${process.env.PATH || ''}` };
+  // Identifies this PTY to the agent-army relay (army-bus.cjs) when an agent
+  // running in it calls `snugget-army`.
+  env.SNUGGET_AGENT_ID = id;
+  if (accountId) {
+    const configDir = claudeAccountConfigDir(accountId);
+    fs.mkdirSync(configDir, { recursive: true });
+    env.CLAUDE_CONFIG_DIR = configDir;
+  }
   const ptyProcess = pty.spawn(shellPath, ['-i'], {
     name: 'xterm-256color',
     cols: cols || 80,
@@ -405,7 +424,7 @@ ipcMain.handle('google:status', () => googleAuth.getStatus());
 ipcMain.handle('google:signout', () => googleAuth.signOut());
 
 ipcMain.handle('terminal:create', (_event, payload) =>
-  createTerminalSession(payload?.cols, payload?.rows, payload?.cwd)
+  createTerminalSession(payload?.cols, payload?.rows, payload?.cwd, payload?.accountId)
 );
 
 ipcMain.on('terminal:input', (_event, payload) => {
@@ -501,7 +520,10 @@ ipcMain.on('state:save', (_event, state) => {
   }
 });
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  startArmyBus(() => mainWindow, ensurePromptChainScripts());
+  createWindow();
+});
 
 app.on('activate', () => {
   if (mainWindow === null) createWindow();

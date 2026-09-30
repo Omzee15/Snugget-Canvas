@@ -5,6 +5,10 @@ import { canvasController } from '../canvasController';
 import { dragListen } from '../drag';
 import { formatCombo } from '../keybindings';
 import { activeDesk, uid, useStore } from '../store';
+import { windowIconSrc } from '../appIcons';
+import { ArmyPorts, ArmyTitleControls } from './ArmyControls';
+import { ClaudeAccountAddConfirm } from './ClaudeAccountAddConfirm';
+import { ClaudeAccountBadge } from './ClaudeAccountBadge';
 import { ClaudeDirPicker } from './ClaudeDirPicker';
 import { DevToolsView } from './DevToolsView';
 import { NativeAppView } from './NativeAppView';
@@ -59,16 +63,20 @@ interface Props {
   deskId: string;
   node: WindowNode;
   groupColor: string | null;
+  // True when this window belongs to an agent-army group (src/army.ts).
+  inArmy?: boolean;
 }
 
-export const AppWindow = memo(function AppWindow({ deskId, node, groupColor }: Props) {
+export const AppWindow = memo(function AppWindow({ deskId, node, groupColor, inArmy }: Props) {
   const isBlank = node.kind === 'blank';
   const isTerminal = node.kind === 'terminal';
   const isText = node.kind === 'text';
   const isImage = node.kind === 'image';
   const isNative = node.kind === 'native';
   const isDevtools = node.kind === 'devtools';
-  const isWebview = !isTerminal && !isText && !isImage && !isNative && !isDevtools;
+  const isEmpty = node.kind === 'empty';
+  const isWebview = !isTerminal && !isText && !isImage && !isNative && !isDevtools && !isEmpty;
+  const isArmyAgent = !!inArmy && isTerminal && !!node.agentKind;
   const selected = useStore(
     (s) =>
       s.activeDeskId === deskId &&
@@ -233,9 +241,10 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor }: P
     else s.addBookmark({ name: node.title || titleForUrl(node.url), url: node.url });
   };
 
-  const selectSelf = () => {
+  const selectSelf = (shiftKey?: boolean) => {
     const s = useStore.getState();
-    s.select(node.id);
+    if (shiftKey) s.toggleSelect(node.id);
+    else s.select(node.id);
     s.bringToFront(deskId, node.id);
   };
 
@@ -248,6 +257,15 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor }: P
     const s = useStore.getState();
     if (s.mode === 'hand' || s.spaceHeld) return; // let the canvas pan
     e.stopPropagation();
+
+    // Shift-click is a discrete add/remove-from-selection action, not a drag
+    // gesture — toggle and stop, same as clicking an unselected window's
+    // guard overlay with shift held.
+    if (e.shiftKey) {
+      s.toggleSelect(node.id);
+      s.bringToFront(deskId, node.id);
+      return;
+    }
 
     // Dragging an already-selected window in a multi-selection should move
     // the whole group — only collapse to single-select if this window isn't
@@ -273,7 +291,10 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor }: P
         ...src,
         id: cloneId,
         z: maxZ + 1,
-        terminalId: src.kind === 'terminal' ? null : src.terminalId
+        terminalId: src.kind === 'terminal' ? null : src.terminalId,
+        // A cloned army agent needs its own handle — unset falls back to an
+        // id-derived one (see handleOf in army.ts) until the user renames it.
+        agentName: undefined
       });
       if (!inMultiSelect) dragId = cloneId;
     }
@@ -403,7 +424,7 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor }: P
     <div
       ref={rootRef}
       data-window-id={node.id}
-      className={`app-window${selected ? ' selected' : ''}`}
+      className={`app-window${selected ? ' selected' : ''}${isArmyAgent ? ' army-agent' : ''}`}
       style={{
         left: node.x,
         top: node.y,
@@ -413,7 +434,7 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor }: P
         borderColor: groupColor ?? undefined
       }}
       onPointerDown={(e) => {
-        if (e.button === 0) selectSelf();
+        if (e.button === 0) selectSelf(e.shiftKey);
       }}
     >
       <div
@@ -422,16 +443,18 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor }: P
         onDoubleClick={() => canvasController.current?.focusWindow(node.id)}
       >
         <div className="titlebar-main">
-          {isTerminal ? (
-            <span className="favicon-dot terminal-dot" />
-          ) : node.favicon ? (
-            <img className="favicon" src={node.favicon} alt="" draggable={false} />
+          {node.favicon || windowIconSrc(node) ? (
+            <img className="favicon" src={node.favicon || windowIconSrc(node)!} alt="" draggable={false} />
           ) : (
             <span className="favicon-dot" />
           )}
-          <span className="title">{node.title || node.url}</span>
+          <span className="title">{node.title || node.url || (isEmpty ? 'Empty slot' : '')}</span>
           {isTerminal && node.cwd && (
             <span className="title-cwd">{shortCwd(node.cwd)}</span>
+          )}
+          {isArmyAgent && <ArmyTitleControls deskId={deskId} node={node} />}
+          {isTerminal && node.isClaude && !node.pendingCwd && (
+            <ClaudeAccountBadge deskId={deskId} node={node} />
           )}
           {isWebview && node.url && (
             <button
@@ -574,7 +597,9 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor }: P
            lets the click fall through to whatever's painted behind it (e.g. a
            lower window or the canvas) instead of just selecting this one. An
            opaque-to-pointer overlay catches the click here first. */}
-        {!selected && <div className="window-guard" onPointerDown={selectSelf} />}
+        {!selected && (
+          <div className="window-guard" onPointerDown={(e) => selectSelf(e.shiftKey)} />
+        )}
         {isTerminal ? (
           <div className="terminal-shell">
             {node.pendingCwd ? (
@@ -600,6 +625,15 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor }: P
           <NativeAppView node={node} />
         ) : isDevtools ? (
           <DevToolsView deskId={deskId} node={node} />
+        ) : isEmpty ? (
+          <button
+            className="empty-slot"
+            onClick={() => useStore.getState().openPaletteForWindow(node.id)}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <span className="empty-slot-plus">+</span>
+            <span className="empty-slot-label">Choose what to open</span>
+          </button>
         ) : (
           <webview
             ref={wvRef as any}
@@ -614,8 +648,12 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor }: P
       {DIRS.map((dir) => (
         <div key={dir} className={`rs rs-${dir}`} onPointerDown={onResizePointerDown(dir)} />
       ))}
-      {isTerminal && node.isClaude && !node.pendingCwd && (
+      {isTerminal && (node.isClaude || node.agentKind) && !node.pendingCwd && (
         <PromptChain deskId={deskId} node={node} />
+      )}
+      {isArmyAgent && <ArmyPorts deskId={deskId} node={node} color={groupColor} />}
+      {isTerminal && node.pendingAccountSetup && (
+        <ClaudeAccountAddConfirm deskId={deskId} node={node} />
       )}
     </div>
   );

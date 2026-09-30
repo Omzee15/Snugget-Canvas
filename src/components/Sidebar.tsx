@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { windowIconSrc } from '../appIcons';
 import { canvasController } from '../canvasController';
 import { snugget } from '../bridge';
 import { useStore } from '../store';
@@ -85,8 +86,8 @@ function ScreenRow({
       }}
       title={renaming ? undefined : `${win.title || win.url}\nClick to jump · double-click to rename`}
     >
-      {win.favicon ? (
-        <img className="favicon" src={win.favicon} alt="" draggable={false} />
+      {win.favicon || windowIconSrc(win) ? (
+        <img className="favicon" src={win.favicon || windowIconSrc(win)!} alt="" draggable={false} />
       ) : (
         <span className="favicon-dot" />
       )}
@@ -212,7 +213,82 @@ function GoogleConnect() {
   );
 }
 
+function CollapseToggle({ collapsed }: { collapsed: boolean }) {
+  return (
+    <button
+      className="icon-btn sidebar-toggle"
+      title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+      onClick={() => useStore.getState().setSidebarCollapsed(!collapsed)}
+    >
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
+        <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
+        <path d="M6 2.5v11" />
+        <path d={collapsed ? 'M9 6.5 10.5 8 9 9.5' : 'M11 6.5 9.5 8 11 9.5'} strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
+}
+
+// Folded-down sidebar: a narrow column that keeps desktop switching and the
+// settings entry points reachable without the full tree.
+function SidebarRail() {
+  const desks = useStore((s) => s.desks);
+  const activeDeskId = useStore((s) => s.activeDeskId);
+
+  return (
+    <aside className="sidebar collapsed">
+      <div className="sidebar-header" />
+      <div className="rail-top">
+        <CollapseToggle collapsed />
+      </div>
+
+      <div className="rail-desks">
+        {desks.map((desk, i) => (
+          <button
+            key={desk.id}
+            className={`rail-desk${desk.id === activeDeskId ? ' active' : ''}`}
+            title={`${desk.name} · ${desk.windows.length} screen(s)`}
+            onClick={() => useStore.getState().setActiveDesk(desk.id)}
+          >
+            {i + 1}
+            {desk.windows.length > 0 && <span className="rail-count">{desk.windows.length}</span>}
+          </button>
+        ))}
+        <button
+          className="rail-desk rail-add"
+          title="New desktop"
+          onClick={() => useStore.getState().addDesk()}
+        >
+          +
+        </button>
+      </div>
+
+      <div className="rail-footer">
+        <button
+          className="icon-btn"
+          title="Appearance…"
+          onClick={() => useStore.getState().setAppearanceOpen(true)}
+        >
+          ◐
+        </button>
+        <button
+          className="icon-btn"
+          title="Keyboard Shortcuts…"
+          onClick={() => useStore.getState().setKeybindingsOpen(true)}
+        >
+          ⌘
+        </button>
+      </div>
+    </aside>
+  );
+}
+
 export function Sidebar() {
+  const sidebarCollapsed = useStore((s) => s.sidebarCollapsed);
+  return sidebarCollapsed ? <SidebarRail /> : <SidebarFull />;
+}
+
+function SidebarFull() {
   const desks = useStore((s) => s.desks);
   const activeDeskId = useStore((s) => s.activeDeskId);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -249,7 +325,9 @@ export function Sidebar() {
 
   return (
     <aside className="sidebar">
-      <div className="sidebar-header" />
+      <div className="sidebar-header">
+        <CollapseToggle collapsed={false} />
+      </div>
 
       <div className="sidebar-section">
         <span>Desktops</span>
@@ -344,8 +422,23 @@ export function Sidebar() {
                             nameEditor(desk.id)
                           ) : (
                             <>
-                              <span className="group-name">{group.name}</span>
+                              <span className="group-name">
+                                {group.army && <span className="group-army-tag">Army</span>}
+                                {group.name}
+                              </span>
                               <span className="desk-count">{members.length}</span>
+                              {group.army && (
+                                <button
+                                  className="icon-btn group-add-agent"
+                                  title="Add agents to this army"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    useStore.getState().openArmyPicker(group.id);
+                                  }}
+                                >
+                                  +
+                                </button>
+                              )}
                               <button
                                 className="icon-btn row-close"
                                 title="Delete group (screens stay open)"

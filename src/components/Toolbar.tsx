@@ -1,3 +1,4 @@
+import { windowIconSrc } from '../appIcons';
 import { useEffect, useRef, useState } from 'react';
 import { canvasController } from '../canvasController';
 import { formatCombo } from '../keybindings';
@@ -278,7 +279,7 @@ function ActiveScreenBadge() {
     return {
       id: win.id,
       title: win.title || win.url,
-      favicon: win.favicon,
+      favicon: win.favicon || windowIconSrc(win),
       color: group?.color ?? null
     };
   });

@@ -4,6 +4,7 @@ import { dragListen } from '../drag';
 import { activeDesk, useStore } from '../store';
 import type { Viewport } from '../types';
 import { AppWindow } from './AppWindow';
+import { ArmyLinks } from './ArmyLinks';
 
 const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 4;
@@ -433,14 +434,19 @@ export function CanvasView() {
               }}
               style={{ transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})` }}
             >
-              {desk.windows.map((win) => (
-                <AppWindow
-                  key={win.id}
-                  deskId={desk.id}
-                  node={win}
-                  groupColor={desk.groups.find((g) => g.id === win.groupId)?.color ?? null}
-                />
-              ))}
+              <ArmyLinks desk={desk} />
+              {desk.windows.map((win) => {
+                const group = desk.groups.find((g) => g.id === win.groupId);
+                return (
+                  <AppWindow
+                    key={win.id}
+                    deskId={desk.id}
+                    node={win}
+                    groupColor={group?.color ?? null}
+                    inArmy={!!group?.army}
+                  />
+                );
+              })}
             </div>
             {isActive && desk.windows.length === 0 && (
               <div className="empty-hint">

@@ -1,0 +1,10 @@
+i was thinking that we will add the implmentation that it will adding a script in the system, and it will add the instructure that is by default read by evenry claude code instance that starts, and it tells it that : make it to run this script everytime that this prompt is completed. 
+
+
+and then i want you to make it to now also have a workspace implementation, so basically, you can imagine workspace to be like a group, and primarily it will be a group of one Claude Code or any AI agent that is triggering or working together with multiple other AI agents. 
+
+I want you to make the implementation such that there will be one AI agent that is orchestrator, so let's apply one project which maybe needs to make changes to multiple files or multiple folders so, instead of adding one Claude Code instance inside that folder and asking all of the changes to that Claude Code instance itself and it being responsible for making the changes on everything, the workspace implementation will be like this: there will be one Claude Code agent through which we give all of the promises to it. It will have the context of what each file or what each folder does inside the given project. Let's suppose it has a microservice architecture, so it has all of the context of which service does what 
+
+The main orchestrator will be responsible for triggering all of the other Claude Code for the respective services and open a new window for each claude. 
+
+

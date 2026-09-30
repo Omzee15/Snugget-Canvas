@@ -1,3 +1,4 @@
+import type { ArmyRequest } from './army';
 import type {
   DebuggerEventPayload,
   DirListing,
@@ -16,7 +17,12 @@ interface SnuggetBridge {
   getMemory: () => Promise<MemoryInfo | null>;
   openExternal: (url: string) => void;
   listDirectory: (dirPath?: string) => Promise<DirListing>;
-  createTerminal: (cols?: number, rows?: number, cwd?: string) => Promise<{ id: string; output: string }>;
+  createTerminal: (
+    cols?: number,
+    rows?: number,
+    cwd?: string,
+    accountId?: string
+  ) => Promise<{ id: string; output: string }>;
   sendTerminalInput: (id: string, input: string) => void;
   resizeTerminal: (id: string, cols: number, rows: number) => void;
   destroyTerminal: (id: string) => Promise<void>;
@@ -33,6 +39,9 @@ interface SnuggetBridge {
   debuggerSendCommand: (nodeId: string, method: string, params?: unknown) => Promise<any>;
   debuggerDetach: (nodeId: string) => Promise<void>;
   onDebuggerEvent: (cb: (payload: DebuggerEventPayload) => void) => () => void;
+  // Agent-army relay (electron/army-bus.cjs → src/army.ts handleArmyRequest).
+  onArmyRequest: (cb: (payload: ArmyRequest & { reqId: number }) => void) => () => void;
+  armyRespond: (reqId: number, ok: boolean, text: string) => void;
   webviewPreload: string;
 }
 
@@ -66,6 +75,8 @@ export const snugget: SnuggetBridge = window.snugget ?? {
   },
   debuggerDetach: async () => {},
   onDebuggerEvent: () => () => {},
+  onArmyRequest: () => () => {},
+  armyRespond: () => {},
   webviewPreload: ''
 };
 

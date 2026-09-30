@@ -2,15 +2,20 @@ import { useEffect, useRef } from 'react';
 import { openApp, openImage } from './apps';
 import { snugget } from './bridge';
 import { canvasController } from './canvasController';
+import { handleArmyRequest } from './army';
+import { AgentArmyPicker } from './components/AgentArmyPicker';
 import { AppearanceSettings } from './components/AppearanceSettings';
 import { BookmarksPanel } from './components/BookmarksPanel';
 import { CanvasView } from './components/CanvasView';
+import { ClaudeAccountsSettings } from './components/ClaudeAccountsSettings';
 import { CommandPalette } from './components/CommandPalette';
+import { Dock } from './components/Dock';
 import { KeybindingsSettings } from './components/KeybindingsSettings';
 import { ShortcutWheel } from './components/ShortcutWheel';
 import { Sidebar } from './components/Sidebar';
 import { StatusBar } from './components/StatusBar';
 import { Toolbar } from './components/Toolbar';
+import { WindowGroupPicker } from './components/WindowGroupPicker';
 import { comboFromEvent, isModifierOnly } from './keybindings';
 import { activeDesk, useStore } from './store';
 
@@ -40,6 +45,9 @@ export default function App() {
   const spaceHeld = useStore((s) => s.spaceHeld);
   const keybindingsOpen = useStore((s) => s.keybindingsOpen);
   const appearanceOpen = useStore((s) => s.appearanceOpen);
+  const claudeAccountsOpen = useStore((s) => s.claudeAccountsOpen);
+  const windowGroupPickerOpen = useStore((s) => s.windowGroupPickerOpen);
+  const armyPickerOpen = useStore((s) => s.armyPickerOpen);
 
   useEffect(() => {
     snugget.loadState().then((saved) => useStore.getState().hydrate(saved));
@@ -62,7 +70,10 @@ export default function App() {
           recentClaudeDirs,
           keybindings,
           canvasBaseColor,
-          canvasGridEnabled
+          canvasGridEnabled,
+          sidebarCollapsed,
+          claudeAccounts,
+          defaultClaudeAccountId
         } = useStore.getState();
         snugget.saveState({
           desks,
@@ -74,7 +85,10 @@ export default function App() {
           recentClaudeDirs,
           keybindings,
           canvasBaseColor,
-          canvasGridEnabled
+          canvasGridEnabled,
+          sidebarCollapsed,
+          claudeAccounts,
+          defaultClaudeAccountId
         });
       }, 400);
     });
@@ -108,6 +122,21 @@ export default function App() {
       else c.zoomAtCenter(1.25);
     });
   }, []);
+
+  // `snugget-army` calls from agents, relayed by electron/army-bus.cjs.
+  useEffect(
+    () =>
+      snugget.onArmyRequest(({ reqId, ...req }) => {
+        let result: { ok: boolean; text: string };
+        try {
+          result = handleArmyRequest(req);
+        } catch (err) {
+          result = { ok: false, text: `Snugget error: ${String(err)}` };
+        }
+        snugget.armyRespond(reqId, result.ok, result.text);
+      }),
+    []
+  );
 
   // Tracked purely for the W shortcut wheel, which needs to know where the
   // cursor was at the moment of the keypress (keydown events carry no
@@ -230,6 +259,7 @@ export default function App() {
         <div className="main">
           <CanvasView />
           <Toolbar />
+          <Dock />
         </div>
       </div>
       <StatusBar />
@@ -238,6 +268,9 @@ export default function App() {
       <ShortcutWheel />
       {keybindingsOpen && <KeybindingsSettings />}
       {appearanceOpen && <AppearanceSettings />}
+      {claudeAccountsOpen && <ClaudeAccountsSettings />}
+      {windowGroupPickerOpen && <WindowGroupPicker />}
+      {armyPickerOpen && <AgentArmyPicker />}
     </div>
   );
 }

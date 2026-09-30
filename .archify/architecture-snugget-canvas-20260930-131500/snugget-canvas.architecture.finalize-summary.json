@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/candidate.json",
+    "sha256": "1cb8521ef8adb622bf55358a3ddffc87f0921a35a8a72f674302bf1878ad6067",
+    "bytes": 8762
+  },
+  "artifact": {
+    "path": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/snugget-canvas.architecture.html"
+  },
+  "gates": {
+    "validate": "fail",
+    "deliver": "not-run",
+    "check": "not-run",
+    "browser-check": "not-run"
+  },
+  "failedStage": "validate",
+  "diagnostics": [
+    {
+      "code": "repository-evidence/file-missing",
+      "severity": "error",
+      "message": "/components/4/sources/0/path does not identify a file at revision c11f6a9f149ba62cdd8698a4dae5dfffea84d063.",
+      "subject": {
+        "surface": "repository-evidence",
+        "path": "/components/4/sources/0/path",
+        "diagramType": "architecture",
+        "collection": "components",
+        "nodeId": "armyLogic",
+        "componentId": "armyLogic"
+      },
+      "evidence": {
+        "sourcePath": "src/army.ts",
+        "revision": "c11f6a9f149ba62cdd8698a4dae5dfffea84d063"
+      },
+      "supportedFixes": [
+        "use a file path that exists at the pinned revision"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/snugget-canvas.architecture.finalize.json",
+    "summaryReceipt": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/snugget-canvas.architecture.finalize-summary.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.0.1",
+    "availableVersion": "3.0.1",
+    "releaseNotes": null,
+    "checkedAt": "2026-09-29T18:34:16.882Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 410,
+  "nextAction": {
+    "action": "edit-in-place",
+    "candidate": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/candidate.json",
+    "constraint": "Preserve all semantics and user-fixed geometry. Use references/architecture-layout-repair.md to choose a local repair or connected-scene reflow; edit the existing candidate.",
+    "then": "finalize-once"
+  }
+}

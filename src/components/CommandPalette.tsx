@@ -52,17 +52,21 @@ function AppTile({
 export function CommandPalette() {
   const [query, setQuery] = useState('');
   const favorites = useStore((s) => s.favorites);
+  // Set when this palette was opened from an "empty" window-group placeholder
+  // (see AppWindow.tsx's empty-slot click) — every open action below fills
+  // that exact window in place instead of creating a brand-new one.
+  const replaceId = useStore((s) => s.paletteTargetWindowId) ?? undefined;
 
   const close = () => useStore.getState().setPaletteOpen(false);
   const open = (url: string) => {
-    openApp(url);
+    openApp(url, undefined, replaceId);
     close();
   };
   // Dispatches a favorite tile's click: builtins (terminal, text box, …)
   // replay their action, plain favorites open as a website window.
   const openFav = (fav: Favorite) => {
-    if (fav.builtin) BUILTIN_ITEMS.find((b) => b.kind === fav.builtin)?.action();
-    else openApp(fav.url);
+    if (fav.builtin) BUILTIN_ITEMS.find((b) => b.kind === fav.builtin)?.action(undefined, replaceId);
+    else openApp(fav.url, undefined, replaceId);
     close();
   };
 
@@ -73,15 +77,21 @@ export function CommandPalette() {
   const matchedPresets = q
     ? PRESETS.filter((p) => p.name.toLowerCase().includes(q))
     : PRESETS;
-  const matchedBuiltins = q
-    ? BUILTIN_ITEMS.filter((n) => n.name.toLowerCase().includes(q))
+  // Filling a single placeholder slot (replaceId set) doesn't make sense for
+  // "Window group" — that tile always creates a fresh set of new placeholders
+  // rather than filling one in, so it's hidden while targeting a slot.
+  const availableBuiltins = replaceId
+    ? BUILTIN_ITEMS.filter((n) => n.kind !== 'windowGroup' && n.kind !== 'agentArmy')
     : BUILTIN_ITEMS;
+  const matchedBuiltins = q
+    ? availableBuiltins.filter((n) => n.name.toLowerCase().includes(q))
+    : availableBuiltins;
 
   const submit = () => {
     if (!q) return;
     if (matchedFavs.length > 0 && !query.includes('.')) openFav(matchedFavs[0]);
     else if (matchedBuiltins.length > 0 && !query.includes('.')) {
-      matchedBuiltins[0].action();
+      matchedBuiltins[0].action(undefined, replaceId);
       close();
     } else if (matchedPresets.length > 0 && !query.includes('.')) open(matchedPresets[0].url);
     else open(normalizeUrl(query));
@@ -143,7 +153,7 @@ export function CommandPalette() {
               fav={{ name: item.name, url: builtinUrl(item.kind), builtin: item.kind }}
               icon={item.icon}
               onOpen={() => {
-                item.action();
+                item.action(undefined, replaceId);
                 close();
               }}
             />

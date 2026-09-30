@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { DEFAULT_KEYBINDINGS, type KeybindingId } from './keybindings';
 import type {
   AppNotification,
+  ArmyLink,
+  ClaudeAccount,
   Desk,
   Favorite,
   PersistedState,
@@ -44,6 +46,12 @@ interface AppState {
   mode: ToolMode;
   spaceHeld: boolean;
   paletteOpen: boolean;
+  // Set when the palette is opened to fill an existing "empty" placeholder
+  // window (see AppWindow.tsx's empty-slot click handler) rather than create
+  // a brand-new one — CommandPalette.tsx passes this through to every open
+  // action as addWindow's replaceId, so the chosen app/site lands in that
+  // exact slot instead of a fresh position.
+  paletteTargetWindowId: string | null;
   hydrated: boolean;
   notifications: AppNotification[];
   unreadCount: number;
@@ -60,7 +68,25 @@ interface AppState {
   keybindingsOpen: boolean;
   canvasBaseColor: string;
   canvasGridEnabled: boolean;
+  sidebarCollapsed: boolean;
   appearanceOpen: boolean;
+  claudeAccounts: ClaudeAccount[];
+  defaultClaudeAccountId: string | null;
+  claudeAccountsOpen: boolean;
+  windowGroupPickerOpen: boolean;
+  windowGroupPickerWorldPos: { x: number; y: number } | null;
+  // Agent army picker (AgentArmyPicker.tsx): open, and either creating a new
+  // army (armyPickerGroupId null) or adding agents to an existing one.
+  armyPickerOpen: boolean;
+  armyPickerGroupId: string | null;
+  armyPickerWorldPos: { x: number; y: number } | null;
+  // Transient, never persisted: each army agent's last observed busy/idle
+  // state (from Terminal.tsx's screen scan), the connection being dragged
+  // out of a window's output port, and in-flight message pulses animated
+  // along links (see ArmyLinks.tsx).
+  agentActivity: Record<string, 'busy' | 'idle'>;
+  armyLinkDraft: { deskId: string; fromId: string; x: number; y: number } | null;
+  armyPulses: { id: string; from: string; to: string }[];
 
   hydrate: (saved: PersistedState | null) => void;
   addDesk: () => void;
@@ -68,7 +94,31 @@ interface AppState {
   renameDesk: (id: string, name: string) => void;
   setActiveDesk: (id: string) => void;
   setViewport: (deskId: string, viewport: Viewport) => void;
-  addWindow: (deskId: string, node: Omit<WindowNode, 'sidebarOrder'>) => void;
+  addWindow: (
+    deskId: string,
+    node: Omit<WindowNode, 'sidebarOrder'>,
+    replaceId?: string
+  ) => void;
+  addWindowGroup: (
+    deskId: string,
+    groupId: string,
+    groupName: string,
+    nodes: Omit<WindowNode, 'sidebarOrder'>[],
+    army?: { links: ArmyLink[] }
+  ) => void;
+  addWindowsToGroup: (
+    deskId: string,
+    groupId: string,
+    nodes: Omit<WindowNode, 'sidebarOrder'>[],
+    links?: ArmyLink[]
+  ) => void;
+  addArmyLink: (deskId: string, groupId: string, from: string, to: string) => void;
+  removeArmyLink: (deskId: string, groupId: string, linkId: string) => void;
+  openArmyPicker: (groupId?: string, worldPos?: { x: number; y: number }) => void;
+  closeArmyPicker: () => void;
+  setAgentActivity: (windowId: string, activity: 'busy' | 'idle') => void;
+  setArmyLinkDraft: (draft: AppState['armyLinkDraft']) => void;
+  addArmyPulse: (from: string, to: string) => void;
   updateWindow: (deskId: string, id: string, patch: Partial<WindowNode>) => void;
   removeWindow: (deskId: string, id: string) => void;
   addChainPrompt: (deskId: string, windowId: string, prompt: string) => void;
@@ -82,9 +132,16 @@ interface AppState {
   moveSidebarOrder: (deskId: string, windowId: string, direction: 'up' | 'down') => void;
   select: (id: string | null) => void;
   selectMany: (ids: string[]) => void;
+  // Shift-click behavior: adds id to the current selection, or drops it if
+  // already selected — id always becomes the "primary" selectedWindowId
+  // (the one further actions like drag-start treat as the reference point)
+  // except when toggling it off, where the selection's new last member (if
+  // any) takes over.
+  toggleSelect: (id: string) => void;
   setMode: (mode: ToolMode) => void;
   setSpaceHeld: (held: boolean) => void;
   setPaletteOpen: (open: boolean) => void;
+  openPaletteForWindow: (windowId: string) => void;
   addFavorite: (f: Favorite) => void;
   removeFavorite: (url: string) => void;
   addBookmark: (f: Favorite) => void;
@@ -106,7 +163,19 @@ interface AppState {
   setKeybindingsOpen: (open: boolean) => void;
   setCanvasBaseColor: (color: string) => void;
   setCanvasGridEnabled: (enabled: boolean) => void;
+  setSidebarCollapsed: (collapsed: boolean) => void;
   setAppearanceOpen: (open: boolean) => void;
+  addClaudeAccount: (label: string, id?: string) => string;
+  removeClaudeAccount: (id: string) => void;
+  renameClaudeAccount: (id: string, label: string) => void;
+  setDefaultClaudeAccountId: (id: string | null) => void;
+  setWindowClaudeAccount: (deskId: string, windowId: string, accountId: string | null) => void;
+  markAccountExhausted: (id: string, exhaustedUntil?: number) => void;
+  markAccountOk: (id: string) => void;
+  rotateToNextAvailableAccount: (currentAccountId: string | null) => string | null;
+  setClaudeAccountsOpen: (open: boolean) => void;
+  openWindowGroupPicker: (worldPos?: { x: number; y: number }) => void;
+  closeWindowGroupPicker: () => void;
 }
 
 export const useStore = create<AppState>((set, get) => ({
@@ -117,6 +186,7 @@ export const useStore = create<AppState>((set, get) => ({
   mode: 'select',
   spaceHeld: false,
   paletteOpen: false,
+  paletteTargetWindowId: null,
   hydrated: false,
   notifications: [],
   unreadCount: 0,
@@ -133,7 +203,19 @@ export const useStore = create<AppState>((set, get) => ({
   keybindingsOpen: false,
   canvasBaseColor: DEFAULT_CANVAS_BASE_COLOR,
   canvasGridEnabled: true,
+  sidebarCollapsed: false,
   appearanceOpen: false,
+  claudeAccounts: [],
+  defaultClaudeAccountId: null,
+  claudeAccountsOpen: false,
+  windowGroupPickerOpen: false,
+  windowGroupPickerWorldPos: null,
+  armyPickerOpen: false,
+  armyPickerGroupId: null,
+  armyPickerWorldPos: null,
+  agentActivity: {},
+  armyLinkDraft: null,
+  armyPulses: [],
 
   hydrate: (saved) =>
     set(() => {
@@ -147,6 +229,9 @@ export const useStore = create<AppState>((set, get) => ({
       const keybindings = { ...DEFAULT_KEYBINDINGS, ...(saved?.keybindings ?? {}) };
       const canvasBaseColor = saved?.canvasBaseColor ?? DEFAULT_CANVAS_BASE_COLOR;
       const canvasGridEnabled = saved?.canvasGridEnabled ?? true;
+      const sidebarCollapsed = saved?.sidebarCollapsed ?? false;
+      const claudeAccounts = saved?.claudeAccounts ?? [];
+      const defaultClaudeAccountId = saved?.defaultClaudeAccountId ?? null;
       if (saved && saved.desks.length > 0) {
         // Migrate state saved before groups / sidebarOrder existed
         const desks = saved.desks.map((d) => ({
@@ -178,6 +263,9 @@ export const useStore = create<AppState>((set, get) => ({
           keybindings,
           canvasBaseColor,
           canvasGridEnabled,
+          sidebarCollapsed,
+          claudeAccounts,
+          defaultClaudeAccountId,
           hydrated: true
         };
       }
@@ -191,6 +279,9 @@ export const useStore = create<AppState>((set, get) => ({
         keybindings,
         canvasBaseColor,
         canvasGridEnabled,
+        sidebarCollapsed,
+        claudeAccounts,
+        defaultClaudeAccountId,
         hydrated: true
       };
     }),
@@ -226,16 +317,157 @@ export const useStore = create<AppState>((set, get) => ({
       desks: s.desks.map((d) => (d.id === deskId ? { ...d, viewport } : d))
     })),
 
-  addWindow: (deskId, node) =>
+  // replaceId lets a caller (e.g. filling in an "empty" window-group
+  // placeholder from the command palette) turn an *existing* window into
+  // this new node's kind/content in place, keeping that window's id and
+  // slot geometry (x/y/w/h/z/groupId/sidebarOrder) rather than appending a
+  // brand-new node at a freshly computed position — every open-helper in
+  // apps.ts builds `node` the normal way regardless, so this is the one
+  // place that needs to know about "fill in place" at all.
+  addWindow: (deskId, node, replaceId) =>
     set((s) => ({
       desks: s.desks.map((d) => {
         if (d.id !== deskId) return d;
+        if (replaceId) {
+          const existing = d.windows.find((w) => w.id === replaceId);
+          if (!existing) return d;
+          return {
+            ...d,
+            windows: d.windows.map((w) =>
+              w.id === replaceId
+                ? {
+                    ...node,
+                    id: existing.id,
+                    x: existing.x,
+                    y: existing.y,
+                    w: existing.w,
+                    h: existing.h,
+                    z: existing.z,
+                    groupId: existing.groupId,
+                    sidebarOrder: existing.sidebarOrder
+                  }
+                : w
+            )
+          };
+        }
         const sidebarOrder = Math.max(0, ...d.windows.map((w) => w.sidebarOrder)) + 1;
         return { ...d, windows: [...d.windows, { ...node, sidebarOrder }] };
       }),
-      selectedWindowId: node.id,
-      selectedWindowIds: [node.id]
+      selectedWindowId: replaceId ?? node.id,
+      selectedWindowIds: [replaceId ?? node.id]
     })),
+
+  // Creates a brand-new Group and N brand-new windows in one shot, all
+  // tagged with that group — the "Window group" feature's equivalent of
+  // groupSelectedWindows, but for freshly created nodes rather than an
+  // existing selection (see createWindowGroup in apps.ts).
+  addWindowGroup: (deskId, groupId, groupName, nodes, army) =>
+    set((s) => ({
+      desks: s.desks.map((d) => {
+        if (d.id !== deskId) return d;
+        const newGroup = {
+          id: groupId,
+          name: groupName,
+          color: GROUP_COLORS[d.groups.length % GROUP_COLORS.length],
+          ...(army ? { army } : {})
+        };
+        const startOrder = Math.max(0, ...d.windows.map((w) => w.sidebarOrder)) + 1;
+        const withOrder = nodes.map((n, i) => ({ ...n, sidebarOrder: startOrder + i }));
+        return { ...d, groups: [...d.groups, newGroup], windows: [...d.windows, ...withOrder] };
+      }),
+      selectedWindowId: nodes[nodes.length - 1]?.id ?? s.selectedWindowId,
+      selectedWindowIds: nodes.map((n) => n.id)
+    })),
+
+  // Appends new member windows (and optionally links) to an existing group,
+  // keeping the group's sidebar run contiguous by slotting the new windows
+  // in right after its current last member.
+  addWindowsToGroup: (deskId, groupId, nodes, links) =>
+    set((s) => ({
+      desks: s.desks.map((d) => {
+        if (d.id !== deskId) return d;
+        const sorted = [...d.windows].sort((a, b) => a.sidebarOrder - b.sidebarOrder);
+        let insertAt = sorted.length;
+        sorted.forEach((w, i) => {
+          if (w.groupId === groupId) insertAt = i + 1;
+        });
+        const added = nodes.map((n) => ({ ...n, groupId, sidebarOrder: 0 }));
+        const reordered = [...sorted.slice(0, insertAt), ...added, ...sorted.slice(insertAt)];
+        const orderById = new Map(reordered.map((w, i) => [w.id, i]));
+        return {
+          ...d,
+          groups: d.groups.map((g) =>
+            g.id === groupId && g.army && links?.length
+              ? { ...g, army: { links: [...g.army.links, ...links] } }
+              : g
+          ),
+          windows: [...d.windows, ...added].map((w) => ({ ...w, sidebarOrder: orderById.get(w.id)! }))
+        };
+      }),
+      selectedWindowId: nodes[nodes.length - 1]?.id ?? s.selectedWindowId,
+      selectedWindowIds: nodes.map((n) => n.id)
+    })),
+
+  addArmyLink: (deskId, groupId, from, to) =>
+    set((s) => ({
+      desks: s.desks.map((d) =>
+        d.id === deskId
+          ? {
+              ...d,
+              groups: d.groups.map((g) =>
+                g.id === groupId &&
+                g.army &&
+                from !== to &&
+                !g.army.links.some((l) => l.from === from && l.to === to)
+                  ? { ...g, army: { links: [...g.army.links, { id: uid(), from, to }] } }
+                  : g
+              )
+            }
+          : d
+      )
+    })),
+
+  removeArmyLink: (deskId, groupId, linkId) =>
+    set((s) => ({
+      desks: s.desks.map((d) =>
+        d.id === deskId
+          ? {
+              ...d,
+              groups: d.groups.map((g) =>
+                g.id === groupId && g.army
+                  ? { ...g, army: { links: g.army.links.filter((l) => l.id !== linkId) } }
+                  : g
+              )
+            }
+          : d
+      )
+    })),
+
+  openArmyPicker: (groupId, worldPos) =>
+    set({
+      armyPickerOpen: true,
+      armyPickerGroupId: groupId ?? null,
+      armyPickerWorldPos: worldPos ?? null
+    }),
+  closeArmyPicker: () =>
+    set({ armyPickerOpen: false, armyPickerGroupId: null, armyPickerWorldPos: null }),
+
+  // Written on every idle scan — skip the set() when nothing changed so it
+  // doesn't re-render subscribers per PTY burst.
+  setAgentActivity: (windowId, activity) =>
+    set((s) =>
+      s.agentActivity[windowId] === activity
+        ? s
+        : { agentActivity: { ...s.agentActivity, [windowId]: activity } }
+    ),
+
+  setArmyLinkDraft: (draft) => set({ armyLinkDraft: draft }),
+
+  addArmyPulse: (from, to) => {
+    const id = uid();
+    set((s) => ({ armyPulses: [...s.armyPulses, { id, from, to }] }));
+    setTimeout(() => set((s) => ({ armyPulses: s.armyPulses.filter((p) => p.id !== id) })), 1400);
+  },
 
   updateWindow: (deskId, id, patch) =>
     set((s) => ({
@@ -503,9 +735,27 @@ export const useStore = create<AppState>((set, get) => ({
       selectedWindowIds: ids,
       selectedWindowId: ids.length > 0 ? ids[ids.length - 1] : null
     }),
+  toggleSelect: (id) =>
+    set((s) => {
+      const isSelected = s.selectedWindowIds.includes(id);
+      const selectedWindowIds = isSelected
+        ? s.selectedWindowIds.filter((existing) => existing !== id)
+        : [...s.selectedWindowIds, id];
+      return {
+        selectedWindowIds,
+        selectedWindowId: isSelected
+          ? selectedWindowIds[selectedWindowIds.length - 1] ?? null
+          : id
+      };
+    }),
   setMode: (mode) => set({ mode }),
   setSpaceHeld: (held) => set({ spaceHeld: held }),
-  setPaletteOpen: (open) => set({ paletteOpen: open }),
+  // Closing the palette (via setPaletteOpen(false), Escape, etc.) always
+  // clears the fill-target too — a leftover target would otherwise silently
+  // redirect the *next* normal palette open (e.g. Cmd+K) into overwriting
+  // whatever window was last targeted.
+  setPaletteOpen: (open) => set({ paletteOpen: open, paletteTargetWindowId: open ? get().paletteTargetWindowId : null }),
+  openPaletteForWindow: (windowId) => set({ paletteOpen: true, paletteTargetWindowId: windowId }),
 
   setKeybinding: (id, combo) =>
     set((s) => ({ keybindings: { ...s.keybindings, [id]: combo } })),
@@ -516,7 +766,91 @@ export const useStore = create<AppState>((set, get) => ({
 
   setCanvasBaseColor: (color) => set({ canvasBaseColor: color }),
   setCanvasGridEnabled: (enabled) => set({ canvasGridEnabled: enabled }),
-  setAppearanceOpen: (open) => set({ appearanceOpen: open })
+  setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
+  setAppearanceOpen: (open) => set({ appearanceOpen: open }),
+
+  addClaudeAccount: (label, id) => {
+    const accountId = id ?? uid();
+    set((s) => ({
+      claudeAccounts: [
+        ...s.claudeAccounts,
+        { id: accountId, label, status: 'ok', createdAt: Date.now() }
+      ],
+      defaultClaudeAccountId: s.claudeAccounts.length === 0 ? accountId : s.defaultClaudeAccountId
+    }));
+    return accountId;
+  },
+
+  removeClaudeAccount: (id) =>
+    set((s) => {
+      const claudeAccounts = s.claudeAccounts.filter((a) => a.id !== id);
+      const defaultClaudeAccountId =
+        s.defaultClaudeAccountId === id ? claudeAccounts[0]?.id ?? null : s.defaultClaudeAccountId;
+      return {
+        claudeAccounts,
+        defaultClaudeAccountId,
+        desks: s.desks.map((d) => ({
+          ...d,
+          windows: d.windows.map((w) =>
+            w.claudeAccountId === id ? { ...w, claudeAccountId: undefined } : w
+          )
+        }))
+      };
+    }),
+
+  renameClaudeAccount: (id, label) =>
+    set((s) => ({
+      claudeAccounts: s.claudeAccounts.map((a) => (a.id === id ? { ...a, label } : a))
+    })),
+
+  setDefaultClaudeAccountId: (id) => set({ defaultClaudeAccountId: id }),
+
+  setWindowClaudeAccount: (deskId, windowId, accountId) =>
+    get().updateWindow(deskId, windowId, { claudeAccountId: accountId ?? undefined }),
+
+  markAccountExhausted: (id, exhaustedUntil) =>
+    set((s) => ({
+      claudeAccounts: s.claudeAccounts.map((a) =>
+        a.id === id ? { ...a, status: 'exhausted', exhaustedUntil } : a
+      )
+    })),
+
+  markAccountOk: (id) =>
+    set((s) => ({
+      claudeAccounts: s.claudeAccounts.map((a) =>
+        a.id === id ? { ...a, status: 'ok', exhaustedUntil: undefined } : a
+      )
+    })),
+
+  // Cycles the pool starting just after currentAccountId, auto-promoting any
+  // exhausted account whose cooldown has already passed back to 'ok' first —
+  // returns the first available account other than the current one, or null
+  // if nothing else can be rotated to (caller keeps the current account).
+  rotateToNextAvailableAccount: (currentAccountId) => {
+    const now = Date.now();
+    set((s) => ({
+      claudeAccounts: s.claudeAccounts.map((a) =>
+        a.status === 'exhausted' && a.exhaustedUntil !== undefined && a.exhaustedUntil <= now
+          ? { ...a, status: 'ok', exhaustedUntil: undefined }
+          : a
+      )
+    }));
+    const pool = get().claudeAccounts;
+    if (pool.length === 0) return null;
+    const startIdx = Math.max(0, pool.findIndex((a) => a.id === currentAccountId));
+    for (let i = 1; i <= pool.length; i++) {
+      const candidate = pool[(startIdx + i) % pool.length];
+      if (candidate.status !== 'exhausted' && candidate.id !== currentAccountId) return candidate.id;
+    }
+    return null;
+  },
+
+  setClaudeAccountsOpen: (open) => set({ claudeAccountsOpen: open }),
+
+  openWindowGroupPicker: (worldPos) =>
+    set({ windowGroupPickerOpen: true, windowGroupPickerWorldPos: worldPos ?? null }),
+  closeWindowGroupPicker: () =>
+    set({ windowGroupPickerOpen: false, windowGroupPickerWorldPos: null })
 }));
 
 export const activeDesk = (s: AppState): Desk =>

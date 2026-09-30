@@ -1,5 +1,6 @@
 import { snugget } from './bridge';
 import { canvasController } from './canvasController';
+import type { GridLayout } from './gridLayouts';
 import { activeDesk, uid, useStore } from './store';
 import type { NativeAppKind, WindowNode } from './types';
 
@@ -28,12 +29,7 @@ export const PRESETS: AppPreset[] = [
   { name: 'YouTube', url: 'https://www.youtube.com' },
   { name: 'ChatGPT', url: 'https://chatgpt.com' },
   { name: 'Claude Web', url: 'https://claude.ai' },
-  { name: 'Figma', url: 'https://www.figma.com' },
-  { name: 'Spotify', url: 'https://open.spotify.com' },
-  { name: 'X', url: 'https://x.com' },
-  { name: 'Reddit', url: 'https://www.reddit.com' },
-  { name: 'Wikipedia', url: 'https://www.wikipedia.org' },
-  { name: 'Google Maps', url: 'https://maps.google.com' }
+  { name: 'Spotify', url: 'https://open.spotify.com' }
 ];
 
 export function normalizeUrl(input: string): string {
@@ -51,7 +47,7 @@ export function titleForUrl(url: string): string {
   }
 }
 
-export function openApp(url: string, worldPos?: { x: number; y: number }) {
+export function openApp(url: string, worldPos?: { x: number; y: number }, replaceId?: string) {
   const s = useStore.getState();
   const desk = activeDesk(s);
   if (!desk) return;
@@ -74,10 +70,10 @@ export function openApp(url: string, worldPos?: { x: number; y: number }) {
     z: Math.max(0, ...desk.windows.map((win) => win.z)) + 1,
     groupId: null
   };
-  s.addWindow(desk.id, node);
+  s.addWindow(desk.id, node, replaceId);
 }
 
-export function openBlankPage(worldPos?: { x: number; y: number }) {
+export function openBlankPage(worldPos?: { x: number; y: number }, replaceId?: string) {
   const s = useStore.getState();
   const desk = activeDesk(s);
   if (!desk) return;
@@ -100,7 +96,70 @@ export function openBlankPage(worldPos?: { x: number; y: number }) {
     z: Math.max(0, ...desk.windows.map((win) => win.z)) + 1,
     groupId: null
   };
-  s.addWindow(desk.id, node);
+  s.addWindow(desk.id, node, replaceId);
+}
+
+// Fixed visual gap (world units) left between adjacent windows in a created
+// group, so the tiling doesn't look like one seamless slab — half of this
+// is inset from every edge of each fractional cell.
+const WINDOW_GROUP_GAP = 16;
+
+// Fixed "desktop" footprint a window group tiles into — a constant size (not
+// dependent on the current zoom/viewport) so a group always comes out the
+// same real size on the canvas regardless of how zoomed in/out the user
+// happens to be when they create it, matching how a single new window
+// (WEB_WINDOW_W/H) is always the same fixed size too. Scaled up from a
+// single window's footprint since a group needs room for several windows.
+const WINDOW_GROUP_W = WEB_WINDOW_W * 2;
+const WINDOW_GROUP_H = WEB_WINDOW_H * 2;
+
+// Creates a full "desktop" of empty placeholder slots tiling the given grid
+// layout into a fixed-size area (see WINDOW_GROUP_W/H) centered on the
+// canvas. Slots start as `kind: 'empty'` (a dashed outline + "Choose what to
+// open" prompt, see AppWindow.tsx) rather than live windows — nothing loads
+// until the user clicks a slot and picks an app from the palette (see
+// openPaletteForWindow in store.ts), which fills that slot in place via
+// addWindow's replaceId. All slots land in one new Group (see addWindowGroup
+// in store.ts) so they show up together in the sidebar, same as manually
+// multi-selecting windows and grouping them.
+export function createWindowGroup(layout: GridLayout, worldPos?: { x: number; y: number }) {
+  const s = useStore.getState();
+  const desk = activeDesk(s);
+  if (!desk) return;
+
+  const size = { w: WINDOW_GROUP_W, h: WINDOW_GROUP_H };
+  const center = worldPos ?? canvasController.current?.screenCenterToWorld() ?? { x: 0, y: 0 };
+  const originX = center.x - size.w / 2;
+  const originY = center.y - size.h / 2;
+  const groupId = uid();
+  const baseZ = Math.max(0, ...desk.windows.map((win) => win.z));
+  const halfGap = WINDOW_GROUP_GAP / 2;
+
+  const nodes: Omit<WindowNode, 'sidebarOrder'>[] = layout.cells.map((cell, i) => {
+    const cellX = originX + cell.x * size.w;
+    const cellY = originY + cell.y * size.h;
+    const cellW = cell.w * size.w;
+    const cellH = cell.h * size.h;
+    // Inset every edge by half the gap so two adjacent cells end up
+    // WINDOW_GROUP_GAP apart — an edge cell's outer border (against the
+    // group's own bounding box, not a neighbor) gets the same inset rather
+    // than being flush, which keeps every window a uniform size.
+    return {
+      id: uid(),
+      kind: 'empty',
+      url: '',
+      title: '',
+      favicon: null,
+      x: Math.round(cellX + halfGap),
+      y: Math.round(cellY + halfGap),
+      w: Math.round(cellW - WINDOW_GROUP_GAP),
+      h: Math.round(cellH - WINDOW_GROUP_GAP),
+      z: baseZ + 1 + i,
+      groupId
+    };
+  });
+
+  s.addWindowGroup(desk.id, groupId, `Group ${desk.groups.length + 1}`, nodes);
 }
 
 export function openInNativeBrowser(url: string) {
@@ -114,11 +173,14 @@ function openTerminal(
   initialCommand: string | null,
   worldPos?: { x: number; y: number },
   pendingCwd?: boolean,
-  isClaude?: boolean
-) {
+  isClaude?: boolean,
+  claudeAccountId?: string,
+  replaceId?: string,
+  agentKind?: WindowNode['agentKind']
+): string | null {
   const s = useStore.getState();
   const desk = activeDesk(s);
-  if (!desk) return;
+  if (!desk) return null;
 
   const center = worldPos ?? canvasController.current?.screenCenterToWorld() ?? { x: 0, y: 0 };
   const w = 1000;
@@ -135,7 +197,9 @@ function openTerminal(
     initialCommand,
     pendingCwd: pendingCwd || undefined,
     isClaude: isClaude || undefined,
-    promptChain: isClaude ? [] : undefined,
+    promptChain: isClaude || agentKind ? [] : undefined,
+    agentKind,
+    claudeAccountId,
     x: Math.round(center.x - w / 2 + cascade),
     y: Math.round(center.y - h / 2 + cascade),
     w,
@@ -143,21 +207,47 @@ function openTerminal(
     z: Math.max(0, ...desk.windows.map((win) => win.z)) + 1,
     groupId: null
   };
-  s.addWindow(desk.id, node);
+  s.addWindow(desk.id, node, replaceId);
+  return replaceId ?? node.id;
 }
 
-export function openNativeTerminal(worldPos?: { x: number; y: number }) {
-  openTerminal('Terminal', null, worldPos);
+export function openNativeTerminal(worldPos?: { x: number; y: number }, replaceId?: string) {
+  openTerminal('Terminal', null, worldPos, undefined, undefined, undefined, replaceId);
 }
 
 // Claude Code windows open immediately (same as any other window) but start
 // out showing a directory picker in place of the terminal — see
-// ClaudeDirPicker, rendered by AppWindow while node.pendingCwd is true.
-export function requestClaudeTerminal(worldPos?: { x: number; y: number }) {
-  openTerminal('Claude Code', 'claude', worldPos, true, true);
+// ClaudeDirPicker, rendered by AppWindow while node.pendingCwd is true. New
+// windows auto-pin to the configured default account (if any) — still
+// overridable per-window via ClaudeAccountBadge once it's running.
+export function requestClaudeTerminal(worldPos?: { x: number; y: number }, replaceId?: string) {
+  const defaultClaudeAccountId = useStore.getState().defaultClaudeAccountId ?? undefined;
+  openTerminal('Claude Code', 'claude', worldPos, true, true, defaultClaudeAccountId, replaceId);
 }
 
-export function openTextBox(worldPos?: { x: number; y: number }) {
+// OpenCode gets its own window the same way Claude Code does: a directory
+// picker first, then `opencode` in a PTY. Tagging it with agentKind (outside
+// any army) gives it OpenCode's icon, relaunch-on-restore, and the prompt
+// chain queue — see agentLaunchCommand in army.ts.
+export function requestOpenCodeTerminal(worldPos?: { x: number; y: number }, replaceId?: string) {
+  openTerminal('OpenCode', 'opencode', worldPos, true, false, undefined, replaceId, 'opencode');
+}
+
+// Opens a real terminal window pre-seeded with a fresh, not-yet-registered
+// account's isolated CLAUDE_CONFIG_DIR, so the user completes normal OAuth
+// login visibly in a real PTY. It isn't added to the account pool until the
+// user explicitly confirms via ClaudeAccountAddConfirm (rendered while
+// node.pendingAccountSetup is true) — scraping login-success text out of the
+// PTY isn't worth the fragility.
+export function requestAddClaudeAccount(worldPos?: { x: number; y: number }) {
+  const pendingId = uid();
+  const windowId = openTerminal('Add Claude account', 'claude', worldPos, true, true, pendingId);
+  if (!windowId) return;
+  const desk = activeDesk(useStore.getState());
+  useStore.getState().updateWindow(desk.id, windowId, { pendingAccountSetup: true });
+}
+
+export function openTextBox(worldPos?: { x: number; y: number }, replaceId?: string) {
   const s = useStore.getState();
   const desk = activeDesk(s);
   if (!desk) return;
@@ -181,7 +271,7 @@ export function openTextBox(worldPos?: { x: number; y: number }) {
     z: Math.max(0, ...desk.windows.map((win) => win.z)) + 1,
     groupId: null
   };
-  s.addWindow(desk.id, node);
+  s.addWindow(desk.id, node, replaceId);
 }
 
 // worldPos lets a paste-at-cursor caller (e.g. Ctrl/Cmd+V on the canvas)
@@ -257,7 +347,11 @@ const NATIVE_APP_TITLES: Record<NativeAppKind, string> = {
 // app (see NativeAppView.tsx) — there's no window-reparenting API on macOS,
 // so this is a live video feed of a window a helper process keeps off-screen,
 // with clicks/keystrokes forwarded back to it.
-export function openNativeApp(nativeApp: NativeAppKind, worldPos?: { x: number; y: number }) {
+export function openNativeApp(
+  nativeApp: NativeAppKind,
+  worldPos?: { x: number; y: number },
+  replaceId?: string
+) {
   const s = useStore.getState();
   const desk = activeDesk(s);
   if (!desk) return;
@@ -281,5 +375,5 @@ export function openNativeApp(nativeApp: NativeAppKind, worldPos?: { x: number; 
     z: Math.max(0, ...desk.windows.map((win) => win.z)) + 1,
     groupId: null
   };
-  s.addWindow(desk.id, node);
+  s.addWindow(desk.id, node, replaceId);
 }

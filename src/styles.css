@@ -102,7 +102,115 @@ body,
 
 .sidebar-header {
   height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 10px;
   -webkit-app-region: drag;
+}
+
+.sidebar-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-app-region: no-drag;
+}
+
+.sidebar-toggle:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+/* Collapsed sidebar: a narrow column. Wide enough to clear the macOS
+   traffic lights (trafficLightPosition x:16 in main.cjs). */
+.sidebar.collapsed {
+  width: 76px;
+  align-items: center;
+}
+
+.rail-top {
+  padding: 4px 0 10px;
+}
+
+.rail-desks {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.rail-desk {
+  position: relative;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rail-desk:hover {
+  color: var(--text);
+  border-color: var(--text-dim);
+}
+
+.rail-desk.active {
+  color: var(--text);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.rail-desk.rail-add {
+  background: none;
+  border-style: dashed;
+  font-weight: 400;
+  font-size: 16px;
+}
+
+.rail-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 14px;
+}
+
+.rail-footer {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--border);
+}
+
+.rail-footer .icon-btn {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+}
+
+.rail-footer .icon-btn:hover {
+  background: var(--panel-2);
+  color: var(--text);
 }
 
 .sidebar-section {
@@ -1049,6 +1157,268 @@ body.dragging {
 
 .prompt-chain-composer input:focus {
   border-color: #4a5568;
+}
+
+.claude-account-badge {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.claude-account-trigger {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: var(--text-dim);
+  font-size: 11px;
+  cursor: pointer;
+  max-width: 120px;
+}
+
+.claude-account-trigger:hover {
+  background: var(--panel-2);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.claude-account-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #22c55e;
+}
+
+.claude-account-dot.exhausted {
+  background: #f97316;
+}
+
+.claude-account-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claude-account-caret {
+  flex-shrink: 0;
+  font-size: 9px;
+}
+
+.claude-account-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+}
+
+.claude-account-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+  min-width: 180px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.claude-account-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 8px;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.claude-account-item:hover {
+  background: var(--panel-2);
+}
+
+.claude-account-item.active {
+  background: var(--panel-2);
+  font-weight: 600;
+}
+
+.claude-account-tag {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+
+.claude-account-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 3px 2px;
+}
+
+.claude-account-confirm {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  width: 100%;
+  margin-top: 8px;
+  z-index: 5;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: rgba(13, 17, 23, 0.92);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  pointer-events: auto;
+}
+
+.claude-account-confirm-label {
+  font-size: 12px;
+  color: #d7dde6;
+  flex-shrink: 0;
+}
+
+.claude-account-confirm input {
+  flex: 1;
+  min-width: 120px;
+  background: rgba(13, 17, 23, 0.95);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: #d7dde6;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+}
+
+.claude-account-confirm input:focus {
+  border-color: #4a5568;
+}
+
+.claude-account-confirm-done,
+.claude-account-confirm-cancel {
+  flex-shrink: 0;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.claude-account-confirm-done {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.claude-account-confirm-done:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.claude-account-confirm-cancel {
+  border: 1px solid var(--border);
+  background: none;
+  color: #9aa5b1;
+}
+
+.claude-account-confirm-cancel:hover {
+  color: #fff;
+}
+
+.claude-accounts-hint {
+  padding: 0 18px 10px;
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+.claude-accounts-empty {
+  padding: 4px 18px 12px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.claude-account-row {
+  gap: 8px;
+}
+
+.claude-account-row-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claude-account-rename-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+}
+
+.claude-account-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.claude-account-row-actions button {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.claude-account-row-actions button:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+.claude-account-remove:hover {
+  color: #f87171;
+}
+
+.claude-accounts-add {
+  margin: 8px 18px 4px;
+  background: none;
+  border: 1px dashed var(--border);
+  color: var(--text-dim);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.claude-accounts-add:hover {
+  color: var(--text);
+  border-color: var(--accent);
 }
 
 .terminal-xterm {
@@ -2580,4 +2950,583 @@ body.dragging {
 .claude-dir-actions button:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+.window-group-picker {
+  width: 460px;
+}
+
+.window-group-size-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 4px 18px 16px;
+}
+
+.window-group-size-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.window-group-size-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.window-group-layout-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.window-group-layout-header .kb-group-title {
+  padding: 0;
+}
+
+.window-group-back {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 3px 8px;
+  margin-left: 18px;
+}
+
+.window-group-back:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+.window-group-layouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 4px 18px 18px;
+}
+
+.window-group-layout-btn {
+  width: 120px;
+  height: 80px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  cursor: pointer;
+}
+
+.window-group-layout-btn:hover {
+  border-color: var(--accent);
+}
+
+.window-group-thumb {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.window-group-thumb-cell {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid var(--panel-2);
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.app-window:has(.empty-slot) .window-content {
+  background: #14161a;
+}
+
+.empty-slot {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: none;
+  border: 1.5px dashed var(--border);
+  border-radius: 0 0 8px 8px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.empty-slot:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.empty-slot-plus {
+  font-size: 26px;
+  line-height: 1;
+  font-weight: 300;
+}
+
+.empty-slot-label {
+  font-size: 13px;
+}
+
+/* ---------- Favourites dock (auto-hides, see Dock.tsx) ---------- */
+
+.dock-hotzone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 8px;
+  z-index: 110;
+}
+
+.dock {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 48px);
+  overflow-x: auto;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
+  transform: translate(-50%, calc(100% + 24px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.22s ease, opacity 0.22s ease;
+}
+
+.dock.visible {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.dock-item {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  border-radius: 10px;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.dock-item:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.dock-item img {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+
+.dock-add {
+  font-size: 20px;
+}
+
+.dock-sep {
+  flex-shrink: 0;
+  width: 1px;
+  height: 28px;
+  margin: 0 2px;
+  background: var(--border);
+}
+
+.dock-empty {
+  padding: 0 10px;
+  color: var(--text-dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ---------- Agent armies (see src/army.ts) ---------- */
+
+/* Lives inside .world, under every window (windows start at z-index 1), so
+   wires show in the gaps between agents. Only the link handles take input. */
+.army-links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.army-link {
+  fill: none;
+  stroke-width: 2.5;
+  opacity: 0.85;
+}
+
+.army-link-draft {
+  stroke: var(--accent);
+  stroke-dasharray: 8 6;
+}
+
+.army-link-handle {
+  pointer-events: all;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.12s ease;
+}
+
+.army-link-handle:hover {
+  opacity: 1;
+}
+
+.army-link-handle circle {
+  fill: var(--panel);
+  stroke-width: 2;
+}
+
+.army-link-handle path {
+  stroke: var(--text-dim);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.army-link-handle:hover path {
+  stroke: #e5484d;
+}
+
+.army-pulse {
+  filter: drop-shadow(0 0 6px currentColor);
+}
+
+.army-port {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 2.5px solid var(--accent);
+  z-index: 6;
+}
+
+.army-port-in {
+  left: -9px;
+}
+
+.army-port-out {
+  right: -9px;
+  cursor: crosshair;
+}
+
+.army-port-out:hover {
+  background: var(--accent);
+}
+
+.army-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  cursor: default;
+}
+
+.army-activity {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.army-activity-idle {
+  background: #22c55e;
+}
+
+.army-activity-busy {
+  background: #eab308;
+  animation: army-busy 1s ease-in-out infinite;
+}
+
+@keyframes army-busy {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.army-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.army-name-input {
+  width: 110px;
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  color: var(--text);
+  font-size: 11px;
+  padding: 2px 5px;
+  outline: none;
+  user-select: text;
+}
+
+.army-role {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 11px;
+  padding: 2px 4px;
+  cursor: pointer;
+  outline: none;
+}
+
+.army-role-orchestrator {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.group-army-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  font-size: 9px;
+  color: var(--text);
+}
+
+.group-add-agent {
+  font-size: 14px;
+}
+
+.group-add-agent:hover {
+  color: var(--text);
+  background: var(--bg);
+}
+
+/* Picker */
+
+.army-picker {
+  width: 560px;
+}
+
+.army-picker .kb-settings-body {
+  padding: 12px 0 16px;
+}
+
+.army-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 18px 8px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.army-field input,
+.army-member input,
+.army-member select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  padding: 6px 8px;
+  outline: none;
+  user-select: text;
+}
+
+.army-field input:focus,
+.army-member input:focus,
+.army-member select:focus {
+  border-color: var(--accent);
+}
+
+.army-recents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 18px 8px;
+}
+
+.army-recent {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-dim);
+  font-size: 11px;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+
+.army-recent:hover,
+.army-recent.active {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.army-members-title {
+  padding-top: 12px;
+}
+
+.army-members {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 18px;
+}
+
+.army-member {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.army-member select {
+  width: 128px;
+  cursor: pointer;
+}
+
+.army-member-command,
+.army-member-spacer {
+  flex: 1;
+  min-width: 0;
+}
+
+.army-member .army-member-remove:hover {
+  color: #e5484d;
+}
+
+.army-add-member {
+  margin: 8px 18px 0;
+  background: none;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-size: 12px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.army-add-member:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.army-hint {
+  margin: 14px 18px 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.army-hint code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  color: var(--text);
+}
+
+.army-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 18px 0;
+}
+
+.army-cancel,
+.army-create {
+  border-radius: 7px;
+  font-size: 12px;
+  padding: 7px 14px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--text-dim);
+}
+
+.army-create {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.army-create:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.army-member-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.army-member-dir {
+  margin-left: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  padding: 6px 8px;
+  outline: none;
+  user-select: text;
+}
+
+.army-member-dir:focus {
+  border-color: var(--accent);
+}
+
+.army-member .army-member-dir-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.army-member .army-member-dir-toggle:hover,
+.army-member .army-member-dir-toggle.active {
+  color: var(--accent);
+}
+
+/* Real app icons from public/icons (see appIcons.tsx) — keep their own
+   aspect/padding rather than stretching into the old line-icon box. */
+.app-icon {
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.favicon {
+  object-fit: contain;
+}
+
+.army-member-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  object-fit: contain;
+  flex-shrink: 0;
 }

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "command": "deliver",
+  "status": "pending",
+  "receiptId": "acfad5b2-281a-4099-ad21-7e0e314df614",
+  "input": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/candidate.json",
+  "output": "/Users/pikachu/Desktop/pika/snugget-canva/.archify/architecture-snugget-canvas-20260930-131500/snugget-canvas.architecture.html"
+}

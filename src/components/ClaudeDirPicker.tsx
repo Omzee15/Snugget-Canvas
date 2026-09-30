@@ -76,7 +76,7 @@ export function ClaudeDirPicker({ deskId, node }: Props) {
       <div className="claude-dir-picker-inner">
         {!browsing ? (
           <>
-            <div className="claude-dir-picker-title">Start Claude Code in…</div>
+            <div className="claude-dir-picker-title">Start {node.title || 'Claude Code'} in…</div>
             <div className="claude-dir-row">
               <input
                 autoFocus

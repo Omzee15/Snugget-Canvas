@@ -2,6 +2,16 @@ import { useEffect, useRef } from 'react';
 import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { SerializeAddon } from '@xterm/addon-serialize';
+import {
+  agentLaunchCommand,
+  agentLooksBusy,
+  agentLooksReady,
+  agentSubmitSequence,
+  markArmyPromptStarted,
+  observeArmyAgent
+} from '../army';
+import { windowIconSrc } from '../appIcons';
+import { shortTaskTitle } from '../notificationText';
 import { snugget } from '../bridge';
 import { useStore, uid } from '../store';
 import { canvasController } from '../canvasController';
@@ -30,6 +40,18 @@ const PROMPT_RE =
 // PROMPT_RE (which also matches y/n and TUI menus that aren't safe to
 // blindly type a fresh prompt into).
 const CLAUDE_IDLE_PROMPT_RE = /^[>›❯](\s*$|\s+(Try\s|\().*$)/m;
+// Claude Code's own rate-limit messaging — covers both the 5-hour session
+// limit and the weekly limit banners it prints when a request is blocked.
+// Deliberately broad (multiple phrasings) since the exact wording can change;
+// kept as its own regex (not folded into PROMPT_RE) so a match can trigger
+// account rotation specifically rather than just a generic approval alert.
+const RATE_LIMIT_RE =
+  /\b(usage limit reached|you(?:'|’)?ve hit your (?:usage|rate) limit|session limit reached|weekly limit reached|limit resets? (?:at|in)\b|upgrade to (?:continue|pro|increase your limit))\b/i;
+// Best-effort only, tried when RATE_LIMIT_RE matches — falls back to a flat
+// cooldown (see RATE_LIMIT_FALLBACK_COOLDOWN_MS) when the wording doesn't
+// cleanly match either the relative or absolute-clock-time shape.
+const RESET_TIME_RE = /resets? (?:at|in) ([^.\n]+)/i;
+const RATE_LIMIT_FALLBACK_COOLDOWN_MS = 5 * 60 * 60 * 1000;
 // PTY output arrives in bursts; only treat the screen as "waiting on you" once
 // it's been quiet for a bit, so we snapshot the settled state, not a
 // mid-render frame.
@@ -38,6 +60,42 @@ const IDLE_MS = 350;
 // against re-notifying on effectively unchanged output.
 const REALERT_MS = 15000;
 const SNIPPET_LINES = 6;
+
+// Best-effort parse of a "resets at/in ..." message into an epoch timestamp.
+// Handles simple relative ("in 3 hours"/"in 45 minutes") and simple absolute
+// clock-time ("at 4:30 PM"/"at 4pm") forms; anything else (ambiguous
+// wording, a date, a timezone) returns null and the caller falls back to a
+// flat cooldown instead of guessing further.
+function parseResetTime(message: string): number | null {
+  const match = RESET_TIME_RE.exec(message);
+  if (!match) return null;
+  const text = match[1].trim();
+
+  const relative = /^(\d+)\s*(hour|hr|minute|min)s?\b/i.exec(text);
+  if (relative) {
+    const amount = Number(relative[1]);
+    const unitMs = /^h/i.test(relative[2]) ? 60 * 60 * 1000 : 60 * 1000;
+    return Date.now() + amount * unitMs;
+  }
+
+  const absolute = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i.exec(text);
+  if (absolute) {
+    const hour24Raw = Number(absolute[1]);
+    const minute = Number(absolute[2] ?? '0');
+    const meridiem = absolute[3]?.toLowerCase();
+    if (!meridiem && hour24Raw > 23) return null;
+    let hour24 = hour24Raw % 12;
+    if (meridiem === 'pm') hour24 += 12;
+    else if (!meridiem) hour24 = hour24Raw;
+    const target = new Date();
+    target.setSeconds(0, 0);
+    target.setHours(hour24, minute);
+    if (target.getTime() <= Date.now()) target.setDate(target.getDate() + 1);
+    return target.getTime();
+  }
+
+  return null;
+}
 
 // Strip volatile substrings (live elapsed-time counters, spinner frames,
 // token counters, interrupt hints) before comparing two snapshots —
@@ -196,18 +254,28 @@ export function Terminal({ deskId, node }: Props) {
         .filter((n) => n.windowId === nodeRef.current.id && n.kind === 'approval')
         .forEach((n) => s.removeNotification(n.id));
     };
-    const notifyOnce = (kind: 'success' | 'approval', body: string) => {
+    // Shared dedup/cooldown gate: true if this kind+text (ignoring volatile
+    // bits like a live elapsed-time counter, normalized by the caller) is
+    // genuinely new, not the same alert reprinted by a cursor-blink/keystroke
+    // redraw. Also used by the rate-limit path so account rotation doesn't
+    // re-fire on every redraw of the same still-visible limit banner.
+    const isNewAlert = (kind: 'success' | 'approval', normBody: string) => {
       const now = Date.now();
-      const normBody = normalizeForCompare(body);
-      // Skip if the same kind+text (ignoring volatile bits like a live
-      // elapsed-time counter) already alerted recently — cursor-blink /
-      // keystroke redraws reprint an effectively unchanged screen constantly.
       if (kind === lastAlertKind && normBody === lastAlertNormBody && now - lastAlertAt < REALERT_MS) {
-        return;
+        return false;
       }
       lastAlertKind = kind;
       lastAlertNormBody = normBody;
       lastAlertAt = now;
+      return true;
+    };
+    // Returns whether it actually fired (vs. being deduped as a redraw echo)
+    // — callers that need to gate follow-up work (e.g. account rotation) on
+    // "was this a genuinely new alert" use the return value instead of
+    // calling isNewAlert a second time, which would consume the dedup state
+    // twice for one screen update.
+    const notifyOnce = (kind: 'success' | 'approval', body: string, title?: string): boolean => {
+      if (!isNewAlert(kind, normalizeForCompare(body))) return false;
       // A fresh approval prompt supersedes any earlier one still sitting in
       // the list for this terminal — only the latest ask is still relevant.
       if (kind === 'approval') clearStaleApprovals();
@@ -218,12 +286,13 @@ export function Terminal({ deskId, node }: Props) {
         windowId: win.id,
         terminalId: sessionId,
         appTitle: win.title || 'Terminal',
-        favicon: win.favicon,
-        title: kind === 'approval' ? 'Approval needed' : 'Task completed',
+        favicon: win.favicon || windowIconSrc(win),
+        title: title ?? (kind === 'approval' ? 'Approval needed' : 'Task completed'),
         body,
-        time: now,
+        time: Date.now(),
         kind
       });
+      return true;
     };
 
     // Read the visible viewport (not scrollback) as plain text — this is what
@@ -246,6 +315,8 @@ export function Terminal({ deskId, node }: Props) {
       if (nonEmpty.length === 0) return false;
       const tail = nonEmpty.slice(-SNIPPET_LINES);
       const snippet = tail.join('\n').trim();
+      const agentKind = currentWindow()?.agentKind;
+      if (agentKind) return agentLooksReady(agentKind, tail);
       if (/\besc to interrupt\b/i.test(snippet)) return false;
       // The input box isn't always the last non-empty line — Claude Code's
       // TUI often prints a status footer ("manual mode on · ? for
@@ -308,7 +379,7 @@ export function Terminal({ deskId, node }: Props) {
       clearTimeout(retryTimer);
       const win = currentWindow();
       const chain = win?.promptChain ?? [];
-      if (chain.length === 0 || !win?.isClaude) return;
+      if (chain.length === 0 || !(win?.isClaude || win?.agentKind)) return;
       if (Date.now() - justSentAt < SEND_COOLDOWN_MS) {
         retryTimer = setTimeout(advanceChainIfReady, SEND_COOLDOWN_MS);
         return;
@@ -327,7 +398,17 @@ export function Terminal({ deskId, node }: Props) {
       const next = useStore.getState().shiftChainPrompt(deskId, nodeRef.current.id);
       if (next && sessionId) {
         justSentAt = Date.now();
-        snugget.sendTerminalInput(sessionId, `${next}\r`);
+        if (win.agentKind) {
+          // Army agents get bracketed paste + a separate Enter — see
+          // agentSubmitSequence for why a plain "text\r" isn't enough.
+          const { paste, submit } = agentSubmitSequence(next);
+          const target = sessionId;
+          snugget.sendTerminalInput(target, paste);
+          setTimeout(() => snugget.sendTerminalInput(target, submit), 150);
+          markArmyPromptStarted(nodeRef.current.id, next);
+        } else {
+          snugget.sendTerminalInput(sessionId, `${next}\r`);
+        }
       }
     };
 
@@ -348,8 +429,30 @@ export function Terminal({ deskId, node }: Props) {
       // blocked on you — without this, the always-present empty "> " input
       // box line alone matches PROMPT_RE on every busy redraw and falsely
       // fires an "Approval needed" alert while it's mid-task.
-      const stillWorking = /\besc to interrupt\b/i.test(snippet);
-      if (!inStartupGrace && !stillWorking && (PROMPT_RE.test(tail[tail.length - 1] ?? '') || PROMPT_RE.test(snippet))) {
+      const agentKind = currentWindow()?.agentKind;
+      const stillWorking = agentKind ? agentLooksBusy(snippet) : /\besc to interrupt\b/i.test(snippet);
+      // An army agent sitting at its own input box is idle, not asking for
+      // approval — Codex's `›` / Gemini's `>` would otherwise match PROMPT_RE.
+      const agentIdle = !!agentKind && !stillWorking && isReadyForNextPrompt();
+      const promptShown =
+        !inStartupGrace &&
+        !stillWorking &&
+        !agentIdle &&
+        (PROMPT_RE.test(tail[tail.length - 1] ?? '') || PROMPT_RE.test(snippet));
+      // Feeds the army's task tracking (src/army.ts) — this is how a
+      // commander learns its agent stopped or is stuck without replying.
+      if (agentKind && !inStartupGrace) {
+        observeArmyAgent(nodeRef.current.id, agentIdle ? 'idle' : promptShown ? 'attention' : 'busy', nonEmpty);
+      }
+      // Checked before the generic PROMPT_RE branch — a rate-limit banner
+      // often also contains a trailing prompt-like artifact, and this needs
+      // to take priority so it triggers rotation rather than just a plain
+      // approval alert.
+      if (!inStartupGrace && RATE_LIMIT_RE.test(snippet)) {
+        if (notifyOnce('approval', snippet)) triggerAccountRotation(snippet);
+        return;
+      }
+      if (promptShown) {
         notifyOnce('approval', snippet);
         return;
       }
@@ -357,7 +460,14 @@ export function Terminal({ deskId, node }: Props) {
       // answered or scrolled past, so any "Approval needed" alert for this
       // terminal is now stale.
       clearStaleApprovals();
-      if (!inStartupGrace && SUCCESS_RE.test(snippet)) notifyOnce('success', snippet);
+      // No per-task summary is available from a plain screen scan (unlike
+      // the OSC 9377 path below, which gets Claude's own one-liner) — best
+      // effort is shortening whatever line actually matched, so the title at
+      // least hints at what finished instead of a bare "Task completed".
+      if (!inStartupGrace && SUCCESS_RE.test(snippet)) {
+        const matchedLine = tail.find((l) => SUCCESS_RE.test(l)) ?? snippet;
+        notifyOnce('success', snippet, shortTaskTitle(matchedLine));
+      }
       // Claude settled back into its idle input box — if a prompt is queued,
       // this is the reliable trigger to send it (doesn't depend on Claude
       // Code having called prompt_task_completed).
@@ -389,6 +499,11 @@ export function Terminal({ deskId, node }: Props) {
       }
       const win = nodeRef.current;
       if (payload.event === 'completed') {
+        // The one-line summary Claude Code was instructed to pass (see
+        // ensureGlobalClaudeInstructions in main.cjs) — surfaced as a short
+        // notification title instead of the generic "Task completed", so the
+        // user can tell what finished without opening the terminal.
+        if (payload.text) notifyOnce('success', payload.text, shortTaskTitle(payload.text));
         // Routed through the same advanceChainIfReady gatekeeper as
         // scanIdleScreen (rather than shifting+sending directly) so the two
         // triggers can't race and each send a different queued item back to
@@ -402,7 +517,7 @@ export function Terminal({ deskId, node }: Props) {
           windowId: win.id,
           terminalId: sessionId,
           appTitle: win.title || 'Claude Code',
-          favicon: win.favicon,
+          favicon: win.favicon || windowIconSrc(win),
           title: 'Question',
           body: payload.text || 'Claude Code has a question.',
           time: Date.now(),
@@ -423,6 +538,20 @@ export function Terminal({ deskId, node }: Props) {
       if (len === prevChainLen) return;
       prevChainLen = len;
       if (len > 0) advanceChainIfReady();
+    });
+
+    // A manual pick from ClaudeAccountBadge only ever writes claudeAccountId
+    // to the store — this is what notices the change and actually restarts
+    // the PTY under the new account. Compares against liveAccountId (the
+    // account the running session was spawned under), not nodeRef, since
+    // nodeRef.current.claudeAccountId already reflects the pending target the
+    // instant the store updates, before the respawn has happened.
+    const unsubscribeAccount = useStore.subscribe((s) => {
+      if (!sessionId) return;
+      const win = s.desks.find((d) => d.id === deskId)?.windows.find((w) => w.id === nodeRef.current.id);
+      const nextAccountId = win?.claudeAccountId;
+      if (nextAccountId === liveAccountId) return;
+      if (nextAccountId) switchToAccount(nextAccountId).catch(() => {});
     });
     // A queue can already be non-empty at mount time (state restored from
     // disk — e.g. reopening the app, or switching back to a desk — with
@@ -463,27 +592,77 @@ export function Terminal({ deskId, node }: Props) {
     // approval/success notifications entirely until this grace period ends.
     let claudeSessionStartedAt = 0;
     const CLAUDE_STARTUP_GRACE_MS = 4000;
-    const ensureSession = async (useInitialCommand: boolean) => {
+    // Which account the currently-live PTY was actually spawned under — kept
+    // separate from nodeRef.current.claudeAccountId (which the manual-switch
+    // subscription below writes to *before* the respawn happens) so that
+    // subscription can tell "the store changed" apart from "the live session
+    // already matches this".
+    let liveAccountId: string | undefined = nodeRef.current.claudeAccountId;
+    // accountIdOverride lets a caller (switchToAccount) hand the next
+    // account through explicitly rather than relying on nodeRef.current,
+    // which may not have the just-written store update yet by the time this
+    // runs in the same tick as the updateWindow call that set it.
+    const ensureSession = async (useInitialCommand: boolean, accountIdOverride?: string) => {
       if (sessionId) return;
       const isFirstSpawnThisMount = !everSpawnedInThisMount;
       everSpawnedInThisMount = true;
-      const created = await snugget.createTerminal(xterm.cols, xterm.rows, currentCwd);
+      const accountId = accountIdOverride ?? nodeRef.current.claudeAccountId;
+      const created = await snugget.createTerminal(xterm.cols, xterm.rows, currentCwd, accountId);
       if (disposed) {
         if (created.id) await snugget.destroyTerminal(created.id);
         return;
       }
       sessionId = created.id;
+      liveAccountId = accountId;
       let initialCommand = useInitialCommand ? nodeRef.current.initialCommand : null;
+      // Army agents always relaunch their CLI (with a fresh briefing) on a
+      // window's first spawn in this mount — same restore reasoning as the
+      // plain Claude Code case below.
+      if (!initialCommand && isFirstSpawnThisMount && nodeRef.current.agentKind) {
+        initialCommand = agentLaunchCommand(nodeRef.current);
+      }
       if (!initialCommand && isFirstSpawnThisMount && nodeRef.current.isClaude) {
         initialCommand = 'claude';
       }
-      if (initialCommand === 'claude') claudeSessionStartedAt = Date.now();
+      if (initialCommand === 'claude' || (initialCommand && nodeRef.current.agentKind)) {
+        claudeSessionStartedAt = Date.now();
+      }
       useStore.getState().updateWindow(deskId, nodeRef.current.id, {
         terminalId: created.id,
         initialCommand: null
       });
       if (created.output) xterm.write(created.output);
       if (initialCommand) snugget.sendTerminalInput(created.id, `${initialCommand}\r`);
+    };
+
+    // Tears down the live session and respawns "claude" under a different
+    // account — the single shared path for both auto-rotation (rate limit
+    // detected) and a manual pick from ClaudeAccountBadge (which only ever
+    // writes claudeAccountId to the store; this subscription/rotation logic
+    // is what actually restarts the PTY).
+    const switchToAccount = async (nextId: string) => {
+      const oldSessionId = sessionId;
+      sessionId = null;
+      useStore.getState().updateWindow(deskId, nodeRef.current.id, {
+        claudeAccountId: nextId,
+        terminalId: null
+      });
+      if (oldSessionId) await snugget.destroyTerminal(oldSessionId).catch(() => {});
+      everSpawnedInThisMount = false;
+      await ensureSession(false, nextId);
+    };
+
+    const triggerAccountRotation = (message: string) => {
+      const s = useStore.getState();
+      if (s.claudeAccounts.length === 0) return;
+      const currentAccountId = nodeRef.current.claudeAccountId ?? null;
+      if (currentAccountId) {
+        const until = parseResetTime(message) ?? Date.now() + RATE_LIMIT_FALLBACK_COOLDOWN_MS;
+        s.markAccountExhausted(currentAccountId, until);
+      }
+      const nextId = s.rotateToNextAvailableAccount(currentAccountId);
+      if (!nextId || nextId === currentAccountId) return;
+      switchToAccount(nextId).catch(() => {});
     };
 
     ensureSession(true).catch(() => {});
@@ -548,6 +727,7 @@ export function Terminal({ deskId, node }: Props) {
       oscHandler.dispose();
       promptChainOscHandler.dispose();
       unsubscribeChain();
+      unsubscribeAccount();
       if (sessionId) {
         snugget.destroyTerminal(sessionId).catch(() => {});
         clearStaleApprovals();

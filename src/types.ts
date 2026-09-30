@@ -14,9 +14,23 @@ export interface Viewport {
 // and reloads the running guest app.
 export type NativeAppKind = 'vscode';
 
+// A registered Claude account, isolated via its own CLAUDE_CONFIG_DIR (see
+// electron/main.cjs createTerminalSession) — the real directory path is
+// derived from `id` on the main-process side only, the renderer never needs
+// to know it.
+export interface ClaudeAccount {
+  id: string;
+  label: string;
+  status: 'ok' | 'exhausted';
+  // epoch ms; set on rate-limit detection, best-effort parsed from the CLI's
+  // own message or a flat fallback cooldown — see Terminal.tsx.
+  exhaustedUntil?: number;
+  createdAt: number;
+}
+
 export interface WindowNode {
   id: string;
-  kind: 'web' | 'blank' | 'terminal' | 'text' | 'image' | 'native' | 'devtools';
+  kind: 'web' | 'blank' | 'terminal' | 'text' | 'image' | 'native' | 'devtools' | 'empty';
   url: string;
   title: string;
   // Set once a user manually renames this window (see Sidebar.tsx) — while
@@ -43,6 +57,16 @@ export interface WindowNode {
   // order — the front of the queue is auto-typed and submitted the next
   // time Claude Code reports (via prompt_task_completed) that it's done.
   promptChain?: string[];
+  // Which registered Claude account (see ClaudeAccount) this window's PTY
+  // should run under — unset means plain inherited env (today's behavior,
+  // shared with the system-wide `claude` CLI). Changing this while a
+  // session is live tears it down and respawns under the new account (see
+  // Terminal.tsx's account-switch subscription).
+  claudeAccountId?: string;
+  // True only while this window is the live OAuth-login flow for a
+  // not-yet-confirmed new account (see requestAddClaudeAccount in apps.ts) —
+  // gates ClaudeAccountAddConfirm's banner instead of the normal account badge.
+  pendingAccountSetup?: boolean;
   text?: string;
   imageDataUrl?: string;
   // Which app a 'native' window mirrors.
@@ -56,6 +80,16 @@ export interface WindowNode {
   h: number;
   z: number;
   groupId: string | null;
+  // Agent-army membership (see src/army.ts) — only set on terminal windows
+  // created inside an army group. agentKind picks the CLI launched in the PTY
+  // (and how its idle/busy state is read), armyRole is the user-picked role
+  // shown in the titlebar and handed to the agent in its briefing, and
+  // agentName is the handle other agents address it by (`snugget-army send
+  // <agentName> …`). agentCommand is the launch command for a 'custom' agent.
+  agentKind?: AgentKind;
+  armyRole?: ArmyRole;
+  agentName?: string;
+  agentCommand?: string;
   // Position in the left sidebar list — independent of z (canvas stacking)
   // and creation order, so the user can reorder the sidebar without
   // affecting anything on the canvas. Windows sort by this within a desk;
@@ -63,10 +97,25 @@ export interface WindowNode {
   sidebarOrder: number;
 }
 
+export type AgentKind = 'claude' | 'codex' | 'gemini' | 'opencode' | 'custom';
+
+export type ArmyRole = 'orchestrator' | 'soldier' | 'planner' | 'reviewer' | 'tester';
+
+// A directed connection drawn between two windows of the same army: `from`
+// may prompt `to` (`snugget-army send`), and `to` may answer back
+// (`snugget-army reply`). Window ids, not agent names, so renames are free.
+export interface ArmyLink {
+  id: string;
+  from: string;
+  to: string;
+}
+
 export interface Group {
   id: string;
   name: string;
   color: string;
+  // Present when this group is an agent army rather than a plain window group.
+  army?: { links: ArmyLink[] };
 }
 
 export interface Desk {
@@ -94,7 +143,15 @@ export interface AppNotification {
 
 // Non-website window kinds that can be favourited (see BUILTIN_ITEMS in
 // CommandPalette.tsx) alongside real URLs.
-export type BuiltinAppKind = 'blank' | 'terminal' | 'claude' | 'text' | 'vscode';
+export type BuiltinAppKind =
+  | 'blank'
+  | 'terminal'
+  | 'claude'
+  | 'text'
+  | 'vscode'
+  | 'windowGroup'
+  | 'agentArmy'
+  | 'opencode';
 
 export interface Favorite {
   name: string;
@@ -139,6 +196,11 @@ export interface PersistedState {
   // Up to the last 10 distinct directories Claude Code was started in, most
   // recent first — shown as quick picks in the same prompt.
   recentClaudeDirs?: string[];
+  // Registered Claude accounts (see ClaudeAccount) and which one new Claude
+  // Code windows auto-pin to — empty/null means today's plain behavior
+  // (inherited env, no CLAUDE_CONFIG_DIR override).
+  claudeAccounts?: ClaudeAccount[];
+  defaultClaudeAccountId?: string | null;
   // User-customized shortcut combos, keyed by KeybindingId; missing entries
   // fall back to DEFAULT_KEYBINDINGS (see keybindings.ts).
   keybindings?: Record<string, string>;
@@ -146,6 +208,8 @@ export interface PersistedState {
   // renders on top of, and whether the grid is shown at all.
   canvasBaseColor?: string;
   canvasGridEnabled?: boolean;
+  // Left sidebar folded down to its narrow icon column.
+  sidebarCollapsed?: boolean;
 }
 
 export type ToolMode = 'select' | 'hand';
@@ -184,7 +248,12 @@ declare global {
       getMemory: () => Promise<MemoryInfo | null>;
       openExternal: (url: string) => void;
       listDirectory: (dirPath?: string) => Promise<DirListing>;
-        createTerminal: (cols?: number, rows?: number, cwd?: string) => Promise<{ id: string; output: string }>;
+        createTerminal: (
+          cols?: number,
+          rows?: number,
+          cwd?: string,
+          accountId?: string
+        ) => Promise<{ id: string; output: string }>;
         sendTerminalInput: (id: string, input: string) => void;
         resizeTerminal: (id: string, cols: number, rows: number) => void;
         destroyTerminal: (id: string) => Promise<void>;
@@ -201,6 +270,18 @@ declare global {
       debuggerSendCommand: (nodeId: string, method: string, params?: unknown) => Promise<any>;
       debuggerDetach: (nodeId: string) => Promise<void>;
       onDebuggerEvent: (cb: (payload: DebuggerEventPayload) => void) => () => void;
+      onArmyRequest: (
+        cb: (payload: {
+          reqId: number;
+          op: string;
+          agent: string;
+          to?: string;
+          text?: string;
+          system?: string;
+          scriptPath?: string;
+        }) => void
+      ) => () => void;
+      armyRespond: (reqId: number, ok: boolean, text: string) => void;
       webviewPreload: string;
     };
   }
