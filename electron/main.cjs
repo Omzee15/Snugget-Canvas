@@ -194,6 +194,28 @@ function resizeTerminalSession(id, cols, rows) {
 
 const stateFile = () => path.join(app.getPath('userData'), 'snugget-state.json');
 
+// Guest <webview> pages (partition "persist:apps") keep their logins in a
+// session separate from the main window's own — and Chromium's cookie/
+// storage databases are written through a WAL that's normally checkpointed
+// to disk on a timer or on that session's own clean shutdown, neither of
+// which is guaranteed by the time this process actually exits. Flushing
+// explicitly and waiting for it is what guarantees a sign-in made shortly
+// before quitting survives a restart; see where this is called from below
+// for why it has to happen before the window (and its webviews) are closed,
+// not just before the app quits.
+let flushed = false;
+async function flushAppsSession() {
+  if (flushed) return;
+  flushed = true;
+  try {
+    const appsSession = session.fromPartition('persist:apps');
+    await appsSession.cookies.flushStore();
+    await appsSession.flushStorageData();
+  } catch (err) {
+    console.error('Failed to flush webview session:', err);
+  }
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1520,
@@ -224,6 +246,19 @@ function createWindow() {
   // through the native Save dialog instead, like a real browser would.
   session.fromPartition('persist:apps').on('will-download', (_event, item) => {
     item.saveAs();
+  });
+
+  // The window's own 'close' — e.g. clicking the traffic-light close button —
+  // destroys this window and every <webview> inside it right away, which can
+  // race ahead of 'before-quit' below and tear down the very session being
+  // flushed. Holding the close here until the flush finishes (then calling
+  // close() again, which now proceeds since `flushed` is already true) is
+  // what makes a login made moments before closing actually stick, not just
+  // one made moments before quitting via the app menu/Cmd+Q.
+  mainWindow.on('close', (event) => {
+    if (flushed) return;
+    event.preventDefault();
+    flushAppsSession().then(() => mainWindow?.close());
   });
 
   mainWindow.on('closed', () => {
@@ -582,6 +617,15 @@ ipcMain.on('state:save', (_event, state) => {
 app.whenReady().then(() => {
   startArmyBus(() => mainWindow, ensurePromptChainScripts());
   createWindow();
+
+  // Belt-and-suspenders alongside the close/quit flushes above: periodically
+  // checkpoints the webview partition's cookie/storage WAL to disk while the
+  // app is running, so a crash or force-quit (which neither of those can
+  // catch) still only risks losing the last few minutes of new logins rather
+  // than everything since the last clean close.
+  setInterval(() => {
+    session.fromPartition('persist:apps').cookies.flushStore().catch(() => {});
+  }, 5 * 60 * 1000);
 });
 
 app.on('activate', () => {
@@ -592,7 +636,12 @@ app.on('window-all-closed', () => {
   app.quit();
 });
 
-app.on('before-quit', () => {
+// Backstop for a quit that doesn't go through mainWindow's own 'close' handler
+// above (e.g. Cmd+Q / the app menu's Quit while a window is still open fires
+// 'close' first and is already covered, but this also catches the case where
+// before-quit is reached with no window at all). Shares the same flushed
+// flag, so this is a no-op once the window-close path has already done it.
+app.on('before-quit', async (event) => {
   nativeMirror.closeAll();
   for (const target of debuggerSessions.values()) {
     try {
@@ -602,4 +651,9 @@ app.on('before-quit', () => {
     }
   }
   debuggerSessions.clear();
+
+  if (flushed) return;
+  event.preventDefault();
+  await flushAppsSession();
+  app.quit();
 });

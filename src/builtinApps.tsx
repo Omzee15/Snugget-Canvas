@@ -42,7 +42,7 @@ export const BUILTIN_ITEMS: {
   action: (worldPos?: { x: number; y: number }, replaceId?: string) => void;
   kind: BuiltinAppKind;
 }[] = [
-  { name: 'New window', icon: NEW_WINDOW_ICON, action: openBlankPage, kind: 'blank' },
+  { name: 'Browser', icon: NEW_WINDOW_ICON, action: openBlankPage, kind: 'blank' },
   { name: 'Terminal', icon: TERMINAL_ICON, action: openNativeTerminal, kind: 'terminal' },
   { name: 'Claude Code', icon: CLAUDE_ICON, action: requestClaudeTerminal, kind: 'claude' },
   { name: 'OpenCode', icon: OPENCODE_ICON, action: requestOpenCodeTerminal, kind: 'opencode' },
