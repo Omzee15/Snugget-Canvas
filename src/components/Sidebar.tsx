@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { closeArmyWindow } from '../army';
 import { windowIconSrc } from '../appIcons';
 import { canvasController } from '../canvasController';
 import { snugget } from '../bridge';
@@ -164,6 +165,7 @@ function ScreenRow({
         title="Close screen"
         onClick={(e) => {
           e.stopPropagation();
+          if (closeArmyWindow(desk.id, win, group ?? undefined)) return;
           useStore.getState().removeWindow(desk.id, win.id);
         }}
       >
@@ -441,7 +443,11 @@ function SidebarFull() {
                               )}
                               <button
                                 className="icon-btn row-close"
-                                title="Delete group (screens stay open)"
+                                title={
+                                  group.army
+                                    ? 'Ungroup (windows and links stay — close the orchestrator to end the army)'
+                                    : 'Delete group (screens stay open)'
+                                }
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   useStore.getState().removeGroup(desk.id, group.id);

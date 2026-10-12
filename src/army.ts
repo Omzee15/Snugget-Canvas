@@ -688,3 +688,43 @@ export function armyCwd(groupId: string): string {
   const desk = useStore.getState().desks.find((d) => d.groups.some((g) => g.id === groupId));
   return desk?.windows.find((w) => w.groupId === groupId && w.agentKind && w.cwd)?.cwd ?? '';
 }
+
+// Closing an army's orchestrator closes the whole army with it — soldiers
+// can't be commanded without it, so a lone soldier left behind would just be
+// a dead window. Called after the user has confirmed (see
+// closeArmyWindow below, the single entry point both the canvas window's ×
+// and the sidebar's "Close screen" go through). Also closes any devtools
+// window inspecting a member, same cleanup a single window's own close()
+// already does.
+function removeAgentArmy(deskId: string, groupId: string) {
+  const s = useStore.getState();
+  const desk = s.desks.find((d) => d.id === deskId);
+  const group = desk?.groups.find((g) => g.id === groupId);
+  if (!desk || !group?.army) return;
+
+  const memberIds = new Set(desk.windows.filter((w) => w.groupId === groupId).map((w) => w.id));
+  desk.windows
+    .filter((w) => w.kind === 'devtools' && w.devtoolsTargetId && memberIds.has(w.devtoolsTargetId))
+    .forEach((w) => s.removeWindow(deskId, w.id));
+  memberIds.forEach((id) => s.removeWindow(deskId, id));
+  s.removeGroup(deskId, groupId);
+}
+
+// Shared close path for any "close this window" affordance (canvas titlebar
+// ×, sidebar row ×, …): closing a plain window just closes it, but closing
+// an army's orchestrator takes the whole army with it, so this asks first —
+// it can mean closing several live, costly agent sessions in one click, not
+// just the window under the cursor. Returns true if the window was (or, for
+// a cancelled army close, deliberately was not) handled here, so the caller
+// knows whether to still fall back to its own plain-window removal.
+export function closeArmyWindow(deskId: string, win: WindowNode, group: Group | undefined): boolean {
+  if (win.armyRole !== 'orchestrator' || !group?.army) return false;
+  const desk = useStore.getState().desks.find((d) => d.id === deskId);
+  const memberCount = desk?.windows.filter((w) => w.groupId === group.id).length ?? 1;
+  const soldierCount = Math.max(0, memberCount - 1);
+  const confirmed = window.confirm(
+    `Close "${group.name}"? This will close the orchestrator and its ${soldierCount} soldier${soldierCount === 1 ? '' : 's'} (${memberCount} window${memberCount === 1 ? '' : 's'} total).`
+  );
+  if (confirmed) removeAgentArmy(deskId, group.id);
+  return true;
+}

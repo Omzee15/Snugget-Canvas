@@ -9,6 +9,7 @@ import {
   startCodeViewerAt,
   titleForUrl
 } from '../apps';
+import { closeArmyWindow } from '../army';
 import { snugget } from '../bridge';
 import { canvasController } from '../canvasController';
 import { dragListen } from '../drag';
@@ -424,6 +425,12 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor, inA
     e.stopPropagation();
     const s = useStore.getState();
     const desk = s.desks.find((d) => d.id === deskId);
+
+    // Closing an army's orchestrator takes the whole army with it (asks
+    // first) — see closeArmyWindow in army.ts.
+    const group = node.groupId ? desk?.groups.find((g) => g.id === node.groupId) : undefined;
+    if (closeArmyWindow(deskId, node, group)) return;
+
     // A devtools window has no page of its own once its target is gone.
     desk?.windows
       .filter((win) => win.kind === 'devtools' && win.devtoolsTargetId === node.id)
