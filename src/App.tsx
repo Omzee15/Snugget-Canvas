@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { openApp, openImage } from './apps';
 import { snugget } from './bridge';
 import { canvasController } from './canvasController';
-import { handleArmyRequest } from './army';
+import { closeArmyWindow, handleArmyRequest } from './army';
 import { AgentArmyPicker } from './components/AgentArmyPicker';
 import { AppearanceSettings } from './components/AppearanceSettings';
 import { BookmarksPanel } from './components/BookmarksPanel';
@@ -23,11 +23,32 @@ const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement &&
   (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
 
+// Shift+Backspace/Delete's direct path to removing the selection — same
+// army-aware close every other close affordance (titlebar ×, sidebar row ×)
+// already goes through, so deleting a selected orchestrator this way also
+// confirms and takes its army with it instead of just itself. Routes each
+// selected window through closeArmyWindow first; a window it already
+// handled (and everything that was in its army) is skipped from the
+// plain removeWindow pass below so a multi-select containing both an
+// orchestrator and its own soldiers doesn't double-remove or double-confirm.
 const deleteSelected = () => {
   const s = useStore.getState();
   if (s.selectedWindowIds.length === 0) return;
   const desk = activeDesk(s);
-  s.selectedWindowIds.forEach((windowId) => s.removeWindow(desk.id, windowId));
+  const handledIds = new Set<string>();
+  for (const windowId of s.selectedWindowIds) {
+    if (handledIds.has(windowId)) continue;
+    const win = desk.windows.find((w) => w.id === windowId);
+    if (!win) continue;
+    const group = win.groupId ? desk.groups.find((g) => g.id === win.groupId) : undefined;
+    if (win.armyRole === 'orchestrator' && group?.army) {
+      desk.windows.filter((w) => w.groupId === group.id).forEach((w) => handledIds.add(w.id));
+      closeArmyWindow(desk.id, win, group);
+    } else {
+      handledIds.add(windowId);
+      useStore.getState().removeWindow(desk.id, windowId);
+    }
+  }
 };
 
 const groupSelected = () => {
