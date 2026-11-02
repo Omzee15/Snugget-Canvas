@@ -19,6 +19,8 @@ interface SnuggetBridge {
   onHotkey: (cb: (payload: { key: string; shift?: boolean; meta?: boolean }) => void) => void;
   getMemory: () => Promise<MemoryInfo | null>;
   openExternal: (url: string) => void;
+  // Native macOS Open dialog for picking a folder; null when cancelled.
+  chooseFolder: (startDir?: string) => Promise<string | null>;
   listDirectory: (dirPath?: string) => Promise<DirListing>;
   // Code viewer (CodeViewer.tsx) — full file+dir listing per folder, and
   // plain-text read/write, distinct from listDirectory above (dirs only,
@@ -64,6 +66,7 @@ export const snugget: SnuggetBridge = window.snugget ?? {
   onHotkey: () => {},
   getMemory: async () => null,
   openExternal: () => {},
+  chooseFolder: async () => null,
   listDirectory: async () => ({ path: '', parent: null, dirs: [] }),
   readCodeDir: async () => ({ path: '', entries: [] }),
   readCodeFile: async () => ({ path: '', error: 'not available outside Electron' }),

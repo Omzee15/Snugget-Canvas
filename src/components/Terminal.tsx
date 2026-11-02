@@ -197,6 +197,10 @@ export function Terminal({ deskId, node }: Props) {
         useStore.getState().select(null);
         return false;
       }
+      if (combo === kb.agentSelector) {
+        useStore.getState().setAgentSelectorOpen(!useStore.getState().agentSelectorOpen);
+        return false;
+      }
       if (combo === kb.palette) {
         useStore.getState().setPaletteOpen(!useStore.getState().paletteOpen);
         return false;
@@ -624,7 +628,10 @@ export function Terminal({ deskId, node }: Props) {
       if (!initialCommand && isFirstSpawnThisMount && nodeRef.current.isClaude) {
         initialCommand = 'claude';
       }
-      if (initialCommand === 'claude' || (initialCommand && nodeRef.current.agentKind)) {
+      if (
+        (nodeRef.current.isClaude && initialCommand?.startsWith('claude')) ||
+        (initialCommand && nodeRef.current.agentKind)
+      ) {
         claudeSessionStartedAt = Date.now();
       }
       useStore.getState().updateWindow(deskId, nodeRef.current.id, {

@@ -2,13 +2,15 @@ import { useState } from 'react';
 import {
   addAgentsToArmy,
   AGENT_KINDS,
-  ARMY_ROLES,
+  allArmyRoles,
+  applyArmyLayout,
   armyCwd,
   createAgentArmy,
   type ArmyMemberSpec
 } from '../army';
 import { AGENT_ICON } from '../appIcons';
-import { useStore } from '../store';
+import { snugget } from '../bridge';
+import { uid, useStore } from '../store';
 import type { AgentKind, ArmyRole } from '../types';
 
 const DEFAULT_ARMY: ArmyMemberSpec[] = [
@@ -28,6 +30,8 @@ export function AgentArmyPicker() {
     (s) => s.desks.flatMap((d) => d.groups).find((g) => g.id === groupId)?.name ?? null
   );
   const adding = groupId !== null;
+  const customRoles = useStore((s) => s.customRoles);
+  const armyLayouts = useStore((s) => s.armyLayouts);
 
   const [name, setName] = useState('');
   const [cwd, setCwd] = useState(() => (groupId ? armyCwd(groupId) : '') || lastDir);
@@ -36,6 +40,12 @@ export function AgentArmyPicker() {
   );
 
   const close = () => useStore.getState().closeArmyPicker();
+
+  // Native Finder picker; leaves the field alone when the dialog is cancelled.
+  const chooseDir = async (current: string, apply: (dir: string) => void) => {
+    const dir = await snugget.chooseFolder(current.trim() || undefined);
+    if (dir) apply(dir);
+  };
 
   const update = (i: number, patch: Partial<ArmyMemberSpec>) =>
     setMembers((list) => list.map((m, j) => (j === i ? { ...m, ...patch } : m)));
@@ -83,14 +93,19 @@ export function AgentArmyPicker() {
 
           <label className="army-field">
             <span>Default working directory</span>
-            <input
-              list="army-dir-suggestions"
-              value={cwd}
-              placeholder="~ (home)"
-              spellCheck={false}
-              onChange={(e) => setCwd(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && submit()}
-            />
+            <span className="army-dir-input-row">
+              <input
+                list="army-dir-suggestions"
+                value={cwd}
+                placeholder="~ (home)"
+                spellCheck={false}
+                onChange={(e) => setCwd(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && submit()}
+              />
+              <button type="button" className="claude-dir-browse" onClick={() => chooseDir(cwd, setCwd)}>
+                Open folder…
+              </button>
+            </span>
           </label>
           {recents.length > 0 && (
             <div className="army-recents">
@@ -107,13 +122,44 @@ export function AgentArmyPicker() {
             </div>
           )}
 
+          {!adding && armyLayouts.length > 0 && (
+            <>
+              <div className="kb-group-title army-members-title">Saved layouts</div>
+              <div className="palette-grid">
+                {armyLayouts.map((layout) => (
+                  <div className="agent-tile-wrap" key={layout.id}>
+                    <button
+                      className="palette-app"
+                      onClick={() => {
+                        applyArmyLayout(layout, worldPos ?? undefined);
+                        close();
+                      }}
+                    >
+                      <span>{layout.name}</span>
+                      <span className="agent-tile-sub">
+                        {layout.members.length} agent{layout.members.length === 1 ? '' : 's'}
+                      </span>
+                    </button>
+                    <span
+                      className="agent-tile-remove"
+                      title="Delete this layout"
+                      onClick={() => useStore.getState().removeArmyLayout(layout.id)}
+                    >
+                      ×
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
           <div className="kb-group-title army-members-title">Agents</div>
           <div className="army-members">
             {members.map((m, i) => (
               <div className="army-member-block" key={i}>
               <div className="army-member">
                 <select value={m.role} onChange={(e) => update(i, { role: e.target.value as ArmyRole })}>
-                  {ARMY_ROLES.map((r) => (
+                  {allArmyRoles(customRoles).map((r) => (
                     <option key={r.role} value={r.role}>
                       {r.label}
                     </option>
@@ -156,15 +202,24 @@ export function AgentArmyPicker() {
                 </button>
               </div>
               {m.cwd !== undefined && (
-                <input
-                  className="army-member-dir"
-                  list="army-dir-suggestions"
-                  autoFocus
-                  value={m.cwd}
-                  placeholder={`Directory for this agent (default: ${cwd.trim() || '~'})`}
-                  spellCheck={false}
-                  onChange={(e) => update(i, { cwd: e.target.value })}
-                />
+                <span className="army-member-dir-row">
+                  <input
+                    className="army-member-dir"
+                    list="army-dir-suggestions"
+                    autoFocus
+                    value={m.cwd}
+                    placeholder={`Directory for this agent (default: ${cwd.trim() || '~'})`}
+                    spellCheck={false}
+                    onChange={(e) => update(i, { cwd: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    className="claude-dir-browse"
+                    onClick={() => chooseDir(m.cwd ?? '', (dir) => update(i, { cwd: dir }))}
+                  >
+                    Open folder…
+                  </button>
+                </span>
               )}
               </div>
             ))}
@@ -185,6 +240,8 @@ export function AgentArmyPicker() {
             yourself.
           </p>
 
+          <CustomRoleEditor />
+
           <div className="army-actions">
             <button className="army-cancel" onClick={close}>
               Cancel
@@ -196,5 +253,59 @@ export function AgentArmyPicker() {
         </div>
       </div>
     </div>
+  );
+}
+
+// Roles beyond the built-in five (e.g. "Editor"). Each has a name and the
+// briefing its agents get; deleting one moves its agents back to Soldier.
+function CustomRoleEditor() {
+  const customRoles = useStore((s) => s.customRoles);
+  const [label, setLabel] = useState('');
+  const [guidance, setGuidance] = useState('');
+
+  const add = () => {
+    const name = label.trim();
+    if (!name) return;
+    useStore.getState().addCustomRole({ id: uid(), label: name, guidance: guidance.trim() });
+    setLabel('');
+    setGuidance('');
+  };
+
+  return (
+    <>
+      <div className="kb-group-title army-members-title">Custom roles</div>
+      {customRoles.length > 0 && (
+        <div className="army-recents">
+          {customRoles.map((r) => (
+            <button
+              key={r.id}
+              className="army-recent"
+              title="Delete this role"
+              onClick={() => useStore.getState().removeCustomRole(r.id)}
+            >
+              {r.label} ×
+            </button>
+          ))}
+        </div>
+      )}
+      <label className="agent-form-field">
+        Role name
+        <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Editor" spellCheck={false} />
+      </label>
+      <label className="agent-form-field">
+        What this role does (its briefing)
+        <textarea
+          value={guidance}
+          onChange={(e) => setGuidance(e.target.value)}
+          placeholder="e.g. Polish the wording of the docs you are given; don't change code."
+          rows={2}
+        />
+      </label>
+      <div className="agent-form-actions">
+        <button className="claude-dir-start" disabled={!label.trim()} onClick={add}>
+          Add role
+        </button>
+      </div>
+    </>
   );
 }

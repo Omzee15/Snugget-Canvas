@@ -14,7 +14,17 @@
 import { AGENT_ICON } from './appIcons';
 import { canvasController } from './canvasController';
 import { activeDesk, uid, useStore } from './store';
-import type { AgentKind, ArmyLink, ArmyRole, Desk, Group, WindowNode } from './types';
+import type {
+  AgentKind,
+  ArmyLayout,
+  ArmyLink,
+  ArmyRole,
+  CustomAgent,
+  CustomRole,
+  Desk,
+  Group,
+  WindowNode
+} from './types';
 
 export const AGENT_KINDS: { kind: AgentKind; label: string }[] = [
   { kind: 'claude', label: 'Claude Code' },
@@ -35,7 +45,16 @@ export const ARMY_ROLES: { role: ArmyRole; label: string }[] = [
 export const agentKindLabel = (kind: AgentKind) =>
   AGENT_KINDS.find((k) => k.kind === kind)?.label ?? kind;
 
-export const roleLabel = (role: ArmyRole) => ARMY_ROLES.find((r) => r.role === role)?.label ?? role;
+// Built-in roles followed by the user's custom ones, for role pickers.
+export const allArmyRoles = (custom: CustomRole[]): { role: ArmyRole; label: string }[] => [
+  ...ARMY_ROLES,
+  ...custom.map((c) => ({ role: c.id, label: c.label }))
+];
+
+export const roleLabel = (role: ArmyRole) =>
+  ARMY_ROLES.find((r) => r.role === role)?.label ??
+  useStore.getState().customRoles.find((r) => r.id === role)?.label ??
+  role;
 
 // Command typed into the army window's shell on (re)spawn. The briefing is
 // pulled live from the app via `snugget-army brief`, so it always reflects
@@ -316,7 +335,7 @@ function whoamiText(m: ArmyMember): string {
   );
 }
 
-const ROLE_GUIDANCE: Record<ArmyRole, string> = {
+const ROLE_GUIDANCE: Record<string, string> = {
   orchestrator:
     'You are the ORCHESTRATOR. Turn the user\'s goal into self-contained tasks and hand them to the agents you command with `send`. ' +
     'They cannot see your conversation, so give each one full context: relevant paths, constraints, and what "done" looks like. ' +
@@ -339,6 +358,18 @@ const ROLE_GUIDANCE: Record<ArmyRole, string> = {
     'Send back what you ran and what failed (with output excerpts) via `snugget-army reply`.'
 };
 
+// Built-in roles have fixed briefings; a custom role uses the guidance typed
+// when it was created, or a generic executor briefing if that was left empty.
+function roleGuidance(role: ArmyRole): string {
+  if (ROLE_GUIDANCE[role]) return ROLE_GUIDANCE[role];
+  const custom = useStore.getState().customRoles.find((r) => r.id === role);
+  return (
+    custom?.guidance.trim() ||
+    `You are the ${custom?.label ?? role}. Carry out tasks you receive from your commander carefully and completely in this working directory. ` +
+      'When a task is finished (or you are blocked), run `snugget-army reply "<concise result: what changed, where, anything left>"` exactly once, then stop.'
+  );
+}
+
 function briefText(m: ArmyMember, asSystemPrompt: boolean, scriptPath: string): string {
   const role = m.win.armyRole ?? 'soldier';
   const lines = [
@@ -348,7 +379,7 @@ function briefText(m: ArmyMember, asSystemPrompt: boolean, scriptPath: string): 
     `Your working directory: ${dirOf(m.win)}. Other agents may work in different directories (see the list below) — ` +
       'when you give or receive file paths, use absolute paths.',
     '',
-    ROLE_GUIDANCE[role],
+    roleGuidance(role),
     '',
     'Use the `snugget-army` shell command (run it with your shell / bash tool' +
       (scriptPath ? `; full path if it is not on PATH: '${scriptPath}'` : '') +
@@ -505,6 +536,46 @@ export function notifyRoleChange(deskId: string, win: WindowNode, role: ArmyRole
     );
 }
 
+// Renaming an agent changes the name its peers and the orchestrator use, so
+// everyone it is linked to gets a queued note with the new name and their
+// current roster. The window title follows the handle, so the canvas and the
+// sidebar show the same name the agents do. Called from the titlebar handle
+// and from the sidebar row of an army agent.
+export const sanitizeHandle = (raw: string) => raw.trim().replace(/^@/, '').replace(/[^\w.-]+/g, '-');
+
+export function renameArmyAgent(deskId: string, winId: string, raw: string) {
+  const s = useStore.getState();
+  const desk = s.desks.find((d) => d.id === deskId);
+  const win = desk?.windows.find((w) => w.id === winId);
+  const group = desk?.groups.find((g) => g.id === win?.groupId);
+  if (!desk || !win || !group?.army) return;
+
+  const name = sanitizeHandle(raw);
+  const old = handleOf(win);
+  if (!name || name === old) return;
+  if (membersOf(desk, group).some((w) => w.id !== win.id && handleOf(w) === name)) return;
+
+  s.updateWindow(deskId, win.id, { agentName: name, title: name, titleOverridden: true });
+
+  const fresh = useStore.getState().desks.find((d) => d.id === deskId);
+  const updatedGroup = fresh?.groups.find((g) => g.id === group.id) as ArmyMember['group'] | undefined;
+  const me = fresh?.windows.find((w) => w.id === win.id);
+  if (!fresh || !updatedGroup || !me) return;
+
+  const notify = (target: WindowNode, text: string) => {
+    if (target.terminalId) useStore.getState().addChainPrompt(deskId, target.id, text);
+  };
+  for (const peer of connectedPeers({ desk: fresh, group: updatedGroup, win: me })) {
+    notify(
+      peer,
+      `[Snugget army] The user renamed @${old} to @${name}. Address that agent as @${name} from now on ` +
+        `(\`snugget-army send ${name}\` or \`--to ${name}\`). Current names:\n` +
+        peersText({ desk: fresh, group: updatedGroup, win: peer })
+    );
+  }
+  notify(me, `[Snugget army] The user renamed you from @${old} to @${name}. Your name in the army is now @${name}.`);
+}
+
 // ---------------------------------------------------------------------------
 // Creation
 
@@ -524,7 +595,13 @@ export interface ArmyMemberSpec {
   command?: string;
   // Overrides the army's default working directory for this one agent.
   cwd?: string;
+  // Handle to use instead of the provider's default (custom agents' names).
+  handle?: string;
 }
+
+// The handle a new member gets: its custom name if it has one, else the default.
+const specHandle = (spec: ArmyMemberSpec, fallback: string) =>
+  (spec.handle && sanitizeHandle(spec.handle)) || fallback;
 
 const ORCH_W = 960;
 const ORCH_H = 660;
@@ -597,7 +674,7 @@ export function createAgentArmy(
   const nodes: Omit<WindowNode, 'sidebarOrder'>[] = [];
 
   leads.forEach((spec, i) => {
-    const handle = nextAgentName(names, 'lead');
+    const handle = nextAgentName(names, specHandle(spec, 'lead'));
     names.push(handle);
     nodes.push(
       buildNode(
@@ -612,7 +689,7 @@ export function createAgentArmy(
   });
   const restX = originX + (leads.length ? ORCH_W + COL_GAP : 0);
   rest.forEach((spec, i) => {
-    const handle = nextAgentName(names, spec.kind === 'custom' ? 'agent' : spec.kind);
+    const handle = nextAgentName(names, specHandle(spec, spec.kind === 'custom' ? 'agent' : spec.kind));
     names.push(handle);
     const col = i % cols;
     const row = Math.floor(i / cols);
@@ -661,7 +738,10 @@ export function addAgentsToArmy(groupId: string, cwd: string, specs: ArmyMemberS
 
   let y = top;
   const nodes = specs.map((spec, i) => {
-    const handle = nextAgentName(names, spec.role === 'orchestrator' ? 'lead' : spec.kind === 'custom' ? 'agent' : spec.kind);
+    const handle = nextAgentName(
+      names,
+      specHandle(spec, spec.role === 'orchestrator' ? 'lead' : spec.kind === 'custom' ? 'agent' : spec.kind)
+    );
     names.push(handle);
     const w = spec.role === 'orchestrator' ? ORCH_W : AGENT_W;
     const h = spec.role === 'orchestrator' ? ORCH_H : AGENT_H;
@@ -682,6 +762,87 @@ export function addAgentsToArmy(groupId: string, cwd: string, specs: ArmyMemberS
 
   rememberDirs(cwd, specs);
   s.addWindowsToGroup(desk.id, groupId, nodes, links);
+}
+
+// Captures an army as a reusable layout: names, roles, providers, folders,
+// positions (relative to its top-left corner) and links.
+export function saveArmyLayout(groupId: string, name: string): boolean {
+  const desk = useStore.getState().desks.find((d) => d.groups.some((g) => g.id === groupId));
+  const group = desk?.groups.find((g) => g.id === groupId);
+  if (!desk || !group?.army) return false;
+  const members = membersOf(desk, group);
+  if (members.length === 0) return false;
+
+  const left = Math.min(...members.map((w) => w.x));
+  const top = Math.min(...members.map((w) => w.y));
+  const index = new Map(members.map((w, i) => [w.id, i]));
+  const layout: ArmyLayout = {
+    id: uid(),
+    name: name.trim() || group.name,
+    members: members.map((w) => ({
+      handle: handleOf(w),
+      role: w.armyRole ?? 'soldier',
+      kind: w.agentKind!,
+      command: w.agentCommand,
+      cwd: w.cwd,
+      x: w.x - left,
+      y: w.y - top,
+      w: w.w,
+      h: w.h
+    })),
+    links: group.army.links.flatMap((l) =>
+      index.has(l.from) && index.has(l.to) ? [{ from: index.get(l.from)!, to: index.get(l.to)! }] : []
+    )
+  };
+  useStore.getState().addArmyLayout(layout);
+  return true;
+}
+
+// Creates a new army from a saved layout, centred on worldPos (or the screen).
+export function applyArmyLayout(layout: ArmyLayout, worldPos?: { x: number; y: number }) {
+  const s = useStore.getState();
+  const desk = activeDesk(s);
+  if (!desk || layout.members.length === 0) return;
+
+  const width = Math.max(...layout.members.map((m) => m.x + m.w));
+  const height = Math.max(...layout.members.map((m) => m.y + m.h));
+  const center = worldPos ?? canvasController.current?.screenCenterToWorld() ?? { x: 0, y: 0 };
+  const originX = Math.round(center.x - width / 2);
+  const originY = Math.round(center.y - height / 2);
+
+  const groupId = uid();
+  const baseZ = Math.max(0, ...desk.windows.map((w) => w.z)) + 1;
+  const specs: ArmyMemberSpec[] = layout.members.map((m) => ({
+    role: m.role,
+    kind: m.kind,
+    command: m.command,
+    cwd: m.cwd,
+    handle: m.handle
+  }));
+  const nodes = layout.members.map((m, i) =>
+    buildNode(specs[i], m.handle, '', { x: originX + m.x, y: originY + m.y, w: m.w, h: m.h }, baseZ + i, groupId)
+  );
+  const links: ArmyLink[] = layout.links.map((l) => ({ id: uid(), from: nodes[l.from].id, to: nodes[l.to].id }));
+
+  rememberDirs('', specs);
+  const armyCount = desk.groups.filter((g) => g.army).length;
+  s.addWindowGroup(desk.id, groupId, layout.name || `Army ${armyCount + 1}`, nodes, { links });
+  setTimeout(() => canvasController.current?.zoomToFit(), 50);
+}
+
+// Opens a saved custom agent as an army member, so it gets the same ports and
+// links as the rest of the army. groupId is an existing army to join (linked
+// the same way the army picker links new members), or null for a new army.
+export function spawnCustomAgent(agent: CustomAgent, groupId: string | null, worldPos?: { x: number; y: number }) {
+  const spec: ArmyMemberSpec = {
+    role: agent.role,
+    kind: agent.kind,
+    command: agent.kind === 'custom' ? agent.command : undefined,
+    cwd: agent.cwd,
+    handle: agent.name
+  };
+  if (groupId) addAgentsToArmy(groupId, agent.cwd, [spec]);
+  else createAgentArmy(agent.name, agent.cwd, [spec], worldPos);
 }
 
 export function armyCwd(groupId: string): string {

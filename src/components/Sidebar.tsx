@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { closeArmyWindow } from '../army';
-import { windowIconSrc } from '../appIcons';
+import { closeArmyWindow, renameArmyAgent } from '../army';
+import { ICONS, windowIconSrc } from '../appIcons';
 import { canvasController } from '../canvasController';
 import { snugget } from '../bridge';
 import { useStore } from '../store';
@@ -68,7 +68,10 @@ function ScreenRow({
   const commitRename = () => {
     const name = draft.trim();
     if (name) {
-      useStore.getState().updateWindow(desk.id, win.id, { title: name, titleOverridden: true });
+      // An army agent's name is its @handle, which other agents route by, so
+      // renaming it here goes through the army path (see renameArmyAgent).
+      if (win.agentKind && group?.army) renameArmyAgent(desk.id, win.id, name);
+      else useStore.getState().updateWindow(desk.id, win.id, { title: name, titleOverridden: true });
     }
     setRenaming(false);
   };
@@ -429,6 +432,18 @@ function SidebarFull() {
                                 {group.name}
                               </span>
                               <span className="desk-count">{members.length}</span>
+                              {group.army && (
+                                <button
+                                  className="icon-btn group-add-agent"
+                                  title="Save this army's layout"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    useStore.getState().openLayoutDialog(group.id);
+                                  }}
+                                >
+                                  ⤓
+                                </button>
+                              )}
                               {group.army && (
                                 <button
                                   className="icon-btn group-add-agent"

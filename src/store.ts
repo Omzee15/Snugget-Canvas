@@ -3,6 +3,9 @@ import { DEFAULT_KEYBINDINGS, type KeybindingId } from './keybindings';
 import type {
   AppNotification,
   ArmyLink,
+  CustomAgent,
+  CustomRole,
+  ArmyLayout,
   ClaudeAccount,
   Desk,
   Favorite,
@@ -68,6 +71,14 @@ interface AppState {
   keybindingsOpen: boolean;
   canvasBaseColor: string;
   canvasGridEnabled: boolean;
+  customAgents: CustomAgent[];
+  // Agent selector overlay (AgentSelector.tsx), opened with Cmd+Shift+A.
+  agentSelectorOpen: boolean;
+  // Custom army roles and saved army layouts (see army.ts).
+  customRoles: CustomRole[];
+  armyLayouts: ArmyLayout[];
+  // Army whose layout is being saved (SaveLayoutDialog), or null.
+  layoutDialogGroupId: string | null;
   sidebarCollapsed: boolean;
   appearanceOpen: boolean;
   claudeAccounts: ClaudeAccount[];
@@ -169,6 +180,16 @@ interface AppState {
   setKeybindingsOpen: (open: boolean) => void;
   setCanvasBaseColor: (color: string) => void;
   setCanvasGridEnabled: (enabled: boolean) => void;
+  addCustomAgent: (agent: CustomAgent) => void;
+  removeCustomAgent: (id: string) => void;
+  setAgentSelectorOpen: (open: boolean) => void;
+  addCustomRole: (role: CustomRole) => void;
+  // Agents that had this role go back to Soldier.
+  removeCustomRole: (id: string) => void;
+  addArmyLayout: (layout: ArmyLayout) => void;
+  removeArmyLayout: (id: string) => void;
+  openLayoutDialog: (groupId: string) => void;
+  closeLayoutDialog: () => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setAppearanceOpen: (open: boolean) => void;
   addClaudeAccount: (label: string, id?: string) => string;
@@ -209,6 +230,11 @@ export const useStore = create<AppState>((set, get) => ({
   keybindingsOpen: false,
   canvasBaseColor: DEFAULT_CANVAS_BASE_COLOR,
   canvasGridEnabled: true,
+  customAgents: [],
+  agentSelectorOpen: false,
+  customRoles: [],
+  armyLayouts: [],
+  layoutDialogGroupId: null,
   sidebarCollapsed: false,
   appearanceOpen: false,
   claudeAccounts: [],
@@ -235,6 +261,9 @@ export const useStore = create<AppState>((set, get) => ({
       const keybindings = { ...DEFAULT_KEYBINDINGS, ...(saved?.keybindings ?? {}) };
       const canvasBaseColor = saved?.canvasBaseColor ?? DEFAULT_CANVAS_BASE_COLOR;
       const canvasGridEnabled = saved?.canvasGridEnabled ?? true;
+      const customAgents = saved?.customAgents ?? [];
+      const customRoles = saved?.customRoles ?? [];
+      const armyLayouts = saved?.armyLayouts ?? [];
       const sidebarCollapsed = saved?.sidebarCollapsed ?? false;
       const claudeAccounts = saved?.claudeAccounts ?? [];
       const defaultClaudeAccountId = saved?.defaultClaudeAccountId ?? null;
@@ -270,6 +299,9 @@ export const useStore = create<AppState>((set, get) => ({
           canvasBaseColor,
           canvasGridEnabled,
           sidebarCollapsed,
+          customAgents,
+          customRoles,
+          armyLayouts,
           claudeAccounts,
           defaultClaudeAccountId,
           hydrated: true
@@ -286,6 +318,9 @@ export const useStore = create<AppState>((set, get) => ({
         canvasBaseColor,
         canvasGridEnabled,
         sidebarCollapsed,
+        customAgents,
+        customRoles,
+        armyLayouts,
         claudeAccounts,
         defaultClaudeAccountId,
         hydrated: true
@@ -794,6 +829,23 @@ export const useStore = create<AppState>((set, get) => ({
 
   setCanvasBaseColor: (color) => set({ canvasBaseColor: color }),
   setCanvasGridEnabled: (enabled) => set({ canvasGridEnabled: enabled }),
+  addCustomAgent: (agent) => set((s) => ({ customAgents: [...s.customAgents, agent] })),
+  removeCustomAgent: (id) => set((s) => ({ customAgents: s.customAgents.filter((a) => a.id !== id) })),
+  setAgentSelectorOpen: (open) => set({ agentSelectorOpen: open }),
+  addCustomRole: (role) => set((s) => ({ customRoles: [...s.customRoles, role] })),
+  removeCustomRole: (id) =>
+    set((s) => ({
+      customRoles: s.customRoles.filter((r) => r.id !== id),
+      customAgents: s.customAgents.map((a) => (a.role === id ? { ...a, role: 'soldier' } : a)),
+      desks: s.desks.map((d) => ({
+        ...d,
+        windows: d.windows.map((w) => (w.armyRole === id ? { ...w, armyRole: 'soldier' } : w))
+      }))
+    })),
+  addArmyLayout: (layout) => set((s) => ({ armyLayouts: [...s.armyLayouts, layout] })),
+  removeArmyLayout: (id) => set((s) => ({ armyLayouts: s.armyLayouts.filter((l) => l.id !== id) })),
+  openLayoutDialog: (groupId) => set({ layoutDialogGroupId: groupId }),
+  closeLayoutDialog: () => set({ layoutDialogGroupId: null }),
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
   setAppearanceOpen: (open) => set({ appearanceOpen: open }),
 

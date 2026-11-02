@@ -9,6 +9,8 @@ import { BookmarksPanel } from './components/BookmarksPanel';
 import { CanvasView } from './components/CanvasView';
 import { ClaudeAccountsSettings } from './components/ClaudeAccountsSettings';
 import { CommandPalette } from './components/CommandPalette';
+import { AgentSelector } from './components/AgentSelector';
+import { SaveLayoutDialog } from './components/SaveLayoutDialog';
 import { Dock } from './components/Dock';
 import { KeybindingsSettings } from './components/KeybindingsSettings';
 import { ShortcutWheel } from './components/ShortcutWheel';
@@ -69,6 +71,8 @@ export default function App() {
   const claudeAccountsOpen = useStore((s) => s.claudeAccountsOpen);
   const windowGroupPickerOpen = useStore((s) => s.windowGroupPickerOpen);
   const armyPickerOpen = useStore((s) => s.armyPickerOpen);
+  const agentSelectorOpen = useStore((s) => s.agentSelectorOpen);
+  const layoutDialogGroupId = useStore((s) => s.layoutDialogGroupId);
 
   useEffect(() => {
     snugget.loadState().then((saved) => useStore.getState().hydrate(saved));
@@ -92,6 +96,9 @@ export default function App() {
           keybindings,
           canvasBaseColor,
           canvasGridEnabled,
+          customAgents,
+          customRoles,
+          armyLayouts,
           sidebarCollapsed,
           claudeAccounts,
           defaultClaudeAccountId
@@ -107,6 +114,9 @@ export default function App() {
           keybindings,
           canvasBaseColor,
           canvasGridEnabled,
+          customAgents,
+          customRoles,
+          armyLayouts,
           sidebarCollapsed,
           claudeAccounts,
           defaultClaudeAccountId
@@ -182,6 +192,8 @@ export default function App() {
       // rebindable registry — they're modal/momentary, not action triggers.
       if (e.key === 'Escape') {
         if (s.paletteOpen) s.setPaletteOpen(false);
+        else if (s.agentSelectorOpen) s.setAgentSelectorOpen(false);
+        else if (s.layoutDialogGroupId) s.closeLayoutDialog();
         else if (s.bookmarksOpen) s.setBookmarksOpen(false);
         else if (s.wheelOpen) s.closeWheel();
         else if (combo === kb.deselect) s.select(null);
@@ -191,6 +203,12 @@ export default function App() {
       // Cmd+A/Cmd+B double as native select-all/bold in text inputs — only
       // treat them as app shortcuts when focus isn't in one of those.
       if (isTyping(e.target)) return;
+
+      if (combo === kb.agentSelector) {
+        e.preventDefault();
+        s.setAgentSelectorOpen(!s.agentSelectorOpen);
+        return;
+      }
 
       if (combo === kb.palette) {
         e.preventDefault();
@@ -204,7 +222,7 @@ export default function App() {
         return;
       }
 
-      if (s.paletteOpen || s.wheelOpen || s.bookmarksOpen) return;
+      if (s.paletteOpen || s.wheelOpen || s.bookmarksOpen || s.agentSelectorOpen) return;
 
       const c = canvasController.current;
       if (combo === kb.shortcutWheel && !e.repeat) {
@@ -285,6 +303,8 @@ export default function App() {
       </div>
       <StatusBar />
       {paletteOpen && <CommandPalette />}
+      {agentSelectorOpen && <AgentSelector />}
+      {layoutDialogGroupId && <SaveLayoutDialog />}
       {bookmarksOpen && <BookmarksPanel />}
       <ShortcutWheel />
       {keybindingsOpen && <KeybindingsSettings />}

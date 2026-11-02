@@ -217,6 +217,15 @@ function openTerminal(
   return replaceId ?? node.id;
 }
 
+// Standalone window for a built-in agent CLI (outside any army), starting with
+// the same folder picker as the OpenCode window. Custom agents go through
+// spawnCustomAgent in army.ts instead.
+export function requestStandaloneAgent(kind: 'claude' | 'codex' | 'gemini' | 'opencode') {
+  if (kind === 'claude') return requestClaudeTerminal();
+  if (kind === 'opencode') return requestOpenCodeTerminal();
+  openTerminal(kind === 'codex' ? 'Codex' : 'Gemini', kind, undefined, true, false, undefined, undefined, kind);
+}
+
 export function openNativeTerminal(worldPos?: { x: number; y: number }, replaceId?: string) {
   openTerminal('Terminal', null, worldPos, undefined, undefined, undefined, replaceId);
 }

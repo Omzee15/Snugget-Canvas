@@ -108,7 +108,37 @@ export interface WindowNode {
 
 export type AgentKind = 'claude' | 'codex' | 'gemini' | 'opencode' | 'custom';
 
-export type ArmyRole = 'orchestrator' | 'soldier' | 'planner' | 'reviewer' | 'tester';
+// Built-in roles, plus any custom role's id (see CustomRole below).
+export type ArmyRole = 'orchestrator' | 'soldier' | 'planner' | 'reviewer' | 'tester' | (string & {});
+
+// A role the user created (e.g. "Editor"), with the briefing its agents get.
+export interface CustomRole {
+  id: string;
+  label: string;
+  guidance: string;
+}
+
+// A saved army layout: its members (names, roles, providers, folders and
+// positions relative to the army's top-left corner) and the links between
+// them, by member index.
+export interface ArmyLayoutMember {
+  handle: string;
+  role: ArmyRole;
+  kind: AgentKind;
+  command?: string;
+  cwd?: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface ArmyLayout {
+  id: string;
+  name: string;
+  members: ArmyLayoutMember[];
+  links: { from: number; to: number }[];
+}
 
 // A directed connection drawn between two windows of the same army: `from`
 // may prompt `to` (`snugget-army send`), and `to` may answer back
@@ -245,6 +275,23 @@ export interface PersistedState {
   canvasGridEnabled?: boolean;
   // Left sidebar folded down to its narrow icon column.
   sidebarCollapsed?: boolean;
+  // Saved agent templates (see AgentSelector.tsx).
+  customAgents?: CustomAgent[];
+  customRoles?: CustomRole[];
+  armyLayouts?: ArmyLayout[];
+}
+
+// A saved agent template: which AI provider to run, the folder it works in,
+// and its army role. Opening one from the agent selector spawns it as an army
+// member, so it gets the same ports and links as any other army agent.
+export interface CustomAgent {
+  id: string;
+  name: string;
+  kind: AgentKind;
+  // Launch command, used only when kind is 'custom'.
+  command?: string;
+  cwd: string;
+  role: ArmyRole;
 }
 
 export type ToolMode = 'select' | 'hand';
@@ -282,6 +329,7 @@ declare global {
       onHotkey: (cb: (payload: { key: string; shift?: boolean; meta?: boolean }) => void) => void;
       getMemory: () => Promise<MemoryInfo | null>;
       openExternal: (url: string) => void;
+      chooseFolder: (startDir?: string) => Promise<string | null>;
       listDirectory: (dirPath?: string) => Promise<DirListing>;
       readCodeDir: (dirPath: string) => Promise<CodeDirListing>;
       readCodeFile: (filePath: string) => Promise<CodeFileResult>;

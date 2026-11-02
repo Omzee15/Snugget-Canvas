@@ -16,7 +16,8 @@ export type KeybindingId =
   | 'toolHand'
   | 'shortcutWheel'
   | 'closeWindow'
-  | 'createGroup';
+  | 'createGroup'
+  | 'agentSelector'
 
 export interface KeybindingDef {
   id: KeybindingId;
@@ -28,6 +29,7 @@ export interface KeybindingDef {
 export const KEYBINDING_DEFS: KeybindingDef[] = [
   { id: 'palette', label: 'Open command menu', category: 'General', default: 'cmd+a' },
   { id: 'bookmarks', label: 'Open bookmarks', category: 'General', default: 'cmd+b' },
+  { id: 'agentSelector', label: 'Open agent selector', category: 'General', default: 'cmd+shift+a' },
   { id: 'deselect', label: 'Deselect window', category: 'General', default: 'cmd+escape' },
   { id: 'shortcutWheel', label: 'Open app wheel', category: 'General', default: 'w' },
   { id: 'closeWindow', label: 'Close selected window(s)', category: 'General', default: 'shift+backspace' },

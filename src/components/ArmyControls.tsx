@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ARMY_ROLES, handleOf, notifyRoleChange } from '../army';
+import { allArmyRoles, handleOf, notifyRoleChange, renameArmyAgent } from '../army';
 import { canvasController } from '../canvasController';
 import { dragListen } from '../drag';
 import { useStore } from '../store';
@@ -16,20 +16,14 @@ const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 // address it by (double-click to rename), and the role selector.
 export function ArmyTitleControls({ deskId, node }: Props) {
   const activity = useStore((s) => s.agentActivity[node.id]);
+  const customRoles = useStore((s) => s.customRoles);
   const queued = node.promptChain?.length ?? 0;
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState('');
 
   const commitRename = () => {
     setRenaming(false);
-    const name = draft.trim().replace(/^@/, '').replace(/[^\w.-]+/g, '-');
-    if (!name || name === node.agentName) return;
-    const desk = useStore.getState().desks.find((d) => d.id === deskId);
-    const taken = desk?.windows.some(
-      (w) => w.id !== node.id && w.groupId === node.groupId && handleOf(w) === name
-    );
-    if (taken) return;
-    useStore.getState().updateWindow(deskId, node.id, { agentName: name });
+    renameArmyAgent(deskId, node.id, draft);
   };
 
   const setRole = (role: ArmyRole) => {
@@ -74,12 +68,21 @@ export function ArmyTitleControls({ deskId, node }: Props) {
         title="Role in this army"
         onChange={(e) => setRole(e.target.value as ArmyRole)}
       >
-        {ARMY_ROLES.map((r) => (
+        {allArmyRoles(customRoles).map((r) => (
           <option key={r.role} value={r.role}>
             {r.label}
           </option>
         ))}
       </select>
+      {node.armyRole === 'orchestrator' && node.groupId && (
+        <button
+          className="army-add-agent"
+          title="Add a new agent to this army"
+          onClick={() => useStore.getState().openArmyPicker(node.groupId!)}
+        >
+          + Agent
+        </button>
+      )}
     </span>
   );
 }
