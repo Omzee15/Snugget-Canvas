@@ -5,8 +5,14 @@ import { activeDesk, uid, useStore } from './store';
 import type { NativeAppKind, WindowNode } from './types';
 
 // A standard Chrome UA avoids "unsupported browser" walls on many sites.
+// Kept roughly current — some sites (notably Google's sign-in security
+// check, "this browser or app may not be secure") reject requests reporting
+// a suspiciously old Chrome version, since that's a strong signal of a
+// scraper/bot that never updates its spoofed UA string. Matches the Chrome
+// major version actually installed on this Mac as of 2026-10; bump when it
+// drifts far enough to start tripping that check again.
 export const CHROME_UA =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36';
 
 export interface AppPreset {
   name: string;

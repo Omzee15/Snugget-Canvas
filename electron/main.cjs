@@ -247,6 +247,7 @@ function createWindow() {
   session.fromPartition('persist:apps').on('will-download', (_event, item) => {
     item.saveAs();
   });
+  installGoogleRequestBlock('persist:apps');
 
   // The window's own 'close' — e.g. clicking the traffic-light close button —
   // destroys this window and every <webview> inside it right away, which can
@@ -279,6 +280,54 @@ function isGoogleAccountsUrl(url) {
   }
 }
 
+// will-navigate/will-redirect/setWindowOpenHandler below all run AFTER
+// Chromium has already decided to make the request — for a third-party site
+// (e.g. ChatGPT) linking into Google OAuth via window.open(), the request to
+// accounts.google.com can already be in flight, carrying the webview's own
+// session/cookies and its spoofed desktop Chrome user agent (CHROME_UA —
+// see apps.ts), by the time any of those handlers fire. Google's embedded-
+// browser detection runs server-side on that very first request, so simply
+// bouncing the eventual accounts.google.com URL out to the real browser
+// afterward doesn't help — the sign-in gets rejected there too, because
+// Google already flagged the session/state as having started from a
+// disallowed context (real-world symptom: "Couldn't sign you in — this
+// browser or app may not be secure" showing up even in the user's actual
+// default browser).
+//
+// webRequest.onBeforeRequest runs at the network layer, strictly before any
+// request for a matching URL is sent — cancelling it here means Google never
+// sees a single byte from the embedded webview context at all; the user's
+// real browser opens completely fresh from the dedicated login button/link.
+function installGoogleRequestBlock(partition) {
+  const appsSession = session.fromPartition(partition);
+  const openedRecently = new Set();
+  appsSession.webRequest.onBeforeRequest(
+    { urls: ['https://accounts.google.com/*'] },
+    (details, callback) => {
+      // Only ever intercept an actual navigation (a top-level page or a
+      // window.open()/iframe-style sub-frame load) into accounts.google.com
+      // — some sites make silent background xhr/fetch calls there (e.g. a
+      // session-status probe) that aren't a sign-in attempt at all and
+      // shouldn't pop the user's real browser open.
+      if (details.resourceType !== 'mainFrame' && details.resourceType !== 'subFrame') {
+        callback({});
+        return;
+      }
+      // De-dupe: Chromium can re-issue a blocked navigation's request (e.g.
+      // the popup and its initial redirect hop can both match) — only
+      // actually open the external browser once per distinct URL in a short
+      // window, so the user doesn't get two browser windows for one click.
+      if (!openedRecently.has(details.url)) {
+        openedRecently.add(details.url);
+        setTimeout(() => openedRecently.delete(details.url), 4000);
+        console.log('[google-bounce] onBeforeRequest blocking + opening externally:', details.url);
+        shell.openExternal(details.url);
+      }
+      callback({ cancel: true });
+    }
+  );
+}
+
 app.on('web-contents-created', (_event, contents) => {
   if (contents.getType() !== 'webview') return;
 
@@ -289,6 +338,7 @@ app.on('web-contents-created', (_event, contents) => {
   // window — except a Google sign-in popup, which goes to the real browser.
   contents.setWindowOpenHandler(({ url }) => {
     if (isGoogleAccountsUrl(url)) {
+      console.log('[google-bounce] setWindowOpenHandler bouncing to real browser:', url);
       shell.openExternal(url);
       return { action: 'deny' };
     }
@@ -305,6 +355,7 @@ app.on('web-contents-created', (_event, contents) => {
   const bounceGoogleSignIn = (event, url) => {
     if (!isGoogleAccountsUrl(url) || bounced) return;
     bounced = true;
+    console.log('[google-bounce]', event.type, 'bouncing to real browser:', url);
     event.preventDefault();
     shell.openExternal(url);
   };
@@ -317,6 +368,7 @@ app.on('web-contents-created', (_event, contents) => {
   contents.on('did-navigate', (_event, url) => {
     if (!isGoogleAccountsUrl(url) || bounced) return;
     bounced = true;
+    console.log('[google-bounce] did-navigate backstop bouncing to real browser:', url);
     shell.openExternal(url);
   });
 
