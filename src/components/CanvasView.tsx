@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { normalizeUrl, openApp } from '../apps';
 import { canvasController } from '../canvasController';
 import { dragListen } from '../drag';
 import { activeDesk, useStore } from '../store';
@@ -8,6 +9,31 @@ import { ArmyLinks } from './ArmyLinks';
 
 const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 4;
+
+// What a drag-and-drop onto the canvas has to look like to become a browser
+// window — deliberately stricter than normalizeUrl (which treats anything
+// without a '.' as a Google search): dragging a link should always open
+// that link, but dragging an arbitrary text selection shouldn't silently
+// turn into a search window. A real URL (any scheme) or a bare domain-looking
+// string both qualify; anything else is ignored.
+function urlFromDrop(dt: DataTransfer): string | null {
+  // Browsers (and most apps with "drag this link out") put the actual link
+  // in text/uri-list, one URI per line, '#'-prefixed lines are comments.
+  const uriList = dt.getData('text/uri-list');
+  const fromList = uriList
+    .split('\n')
+    .map((l) => l.trim())
+    .find((l) => l && !l.startsWith('#'));
+  if (fromList) return fromList;
+
+  const text = dt.getData('text/plain').trim();
+  if (!text) return null;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) return text;
+  // A bare domain/host, optionally with a path — e.g. "github.com" or
+  // "example.com/some/path" dragged as plain text rather than a real link.
+  if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(text) && !text.includes(' ')) return `https://${text}`;
+  return null;
+}
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
 interface LayerRefs {
@@ -71,6 +97,10 @@ export function CanvasView() {
     w: number;
     h: number;
   } | null>(null);
+  // True while something link-shaped is being dragged over the canvas —
+  // purely a visual highlight (see .canvas-area.drop-target in styles.css),
+  // doesn't gate the actual drop logic.
+  const [dropHighlight, setDropHighlight] = useState(false);
 
   // Fast path: gestures mutate the DOM directly at rAF cadence and only
   // commit to the store on a trailing debounce — React re-rendering every
@@ -293,6 +323,41 @@ export function CanvasView() {
     };
     area.addEventListener('wheel', onWheel, { passive: false });
 
+    // Dragging a link in from anywhere (a browser tab, Finder, Slack, …)
+    // and dropping it on the canvas opens it as a new browser window right
+    // there. dragover must preventDefault() or the browser refuses the drop
+    // entirely. dragenter/dragleave fire on every child element the drag
+    // passes over as it bubbles, not just once at .canvas-area's own
+    // boundary — a depth counter (rather than toggling on every event) is
+    // what keeps the highlight on continuously while hovering over a child
+    // window instead of flickering off and back on.
+    let dragDepth = 0;
+    const onDragOver = (e: DragEvent) => {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'link';
+    };
+    const onDragEnter = (e: DragEvent) => {
+      e.preventDefault();
+      dragDepth++;
+      setDropHighlight(true);
+    };
+    const onDragLeave = (e: DragEvent) => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) setDropHighlight(false);
+    };
+    const onDrop = (e: DragEvent) => {
+      e.preventDefault();
+      dragDepth = 0;
+      setDropHighlight(false);
+      const url = e.dataTransfer && urlFromDrop(e.dataTransfer);
+      if (!url) return;
+      openApp(normalizeUrl(url), screenToWorld(e.clientX, e.clientY));
+    };
+    area.addEventListener('dragover', onDragOver);
+    area.addEventListener('dragenter', onDragEnter);
+    area.addEventListener('dragleave', onDragLeave);
+    area.addEventListener('drop', onDrop);
+
     const onPointerDown = (e: PointerEvent) => {
       const s = useStore.getState();
       const target = e.target as HTMLElement;
@@ -375,6 +440,10 @@ export function CanvasView() {
     return () => {
       area.removeEventListener('wheel', onWheel);
       area.removeEventListener('pointerdown', onPointerDown);
+      area.removeEventListener('dragover', onDragOver);
+      area.removeEventListener('dragenter', onDragEnter);
+      area.removeEventListener('dragleave', onDragLeave);
+      area.removeEventListener('drop', onDrop);
       cancelAnimationFrame(rafId.current);
       clearTimeout(commitTimer.current);
       canvasController.current = null;

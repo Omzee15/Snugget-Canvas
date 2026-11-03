@@ -32,9 +32,15 @@ export const PRESETS: AppPreset[] = [
   { name: 'Spotify', url: 'https://open.spotify.com' }
 ];
 
+// Local dev servers are typed without a scheme (localhost:3000, 127.0.0.1:8080,
+// 192.168.1.5:3000) and speak plain HTTP, so these get http:// instead of https://.
+const LOCAL_HOST_RE =
+  /^(localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1?\]|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|[\w-]+\.local)(?::\d{1,5})?(?=[/?#]|$)/i;
+
 export function normalizeUrl(input: string): string {
   const trimmed = input.trim();
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return trimmed;
+  if (LOCAL_HOST_RE.test(trimmed)) return `http://${trimmed}`;
   if (trimmed.includes('.') && !trimmed.includes(' ')) return `https://${trimmed}`;
   return `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`;
 }

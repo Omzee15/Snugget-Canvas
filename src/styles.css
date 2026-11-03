@@ -558,6 +558,19 @@ kbd {
   overflow: hidden;
 }
 
+/* Shown while dragging a link over the canvas (see CanvasView.tsx) — an
+   inset ring rather than a full overlay, so the canvas content underneath
+   (useful for picking a drop spot) stays fully visible. */
+.canvas-area.drop-target::after {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  border: 2px dashed var(--accent);
+  border-radius: 12px;
+  pointer-events: none;
+  z-index: 500;
+}
+
 .desk-layer {
   position: absolute;
   inset: 0;
