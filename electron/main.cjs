@@ -11,6 +11,14 @@ const googleAuth = require('./google-auth.cjs');
 const nativeMirror = require('./native-mirror.cjs');
 const { startArmyBus } = require('./army-bus.cjs');
 
+// The code viewer previews images, PDFs, video and audio straight from disk
+// through this scheme (see the handler in app.whenReady) — the renderer is
+// served from http://localhost in dev, which can't load file:// URLs. Must be
+// registered before the app is ready.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'snugget-file', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
+]);
+
 let mainWindow = null;
 const terminalSessions = new Map();
 // The exact WebContents reference Electron hands us at guest creation (see
@@ -229,6 +237,8 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       webviewTag: true,
+      // Chromium's built-in PDF viewer, for PDFs opened in the code viewer.
+      plugins: true,
       additionalArguments: [
         '--snugget-webview-preload=file://' + path.join(__dirname, 'webview-preload.cjs')
       ]
@@ -498,9 +508,9 @@ ipcMain.handle('fs:list-dir', (_event, dirPath) => {
   };
 });
 
-// Backs the code viewer's file tree (CodeViewer.tsx) — unlike fs:list-dir
-// above (directories only, for the Claude/OpenCode "which folder" picker),
-// this lists both files and directories for one folder at a time; the tree
+// Backs the code viewer's file tree (CodeViewer.tsx). Lists both files and
+// directories for one folder at a time (folder choice itself goes through
+// the native dialog in fs:choose-dir above); the tree
 // expands lazily node-by-node rather than walking the whole project up
 // front, so it stays cheap in a large repo and never touches node_modules
 // unless the user actually opens it.
@@ -547,6 +557,66 @@ ipcMain.handle('fs:read-file', (_event, filePath) => {
     return { path: filePath, error: String(err?.message || err) };
   }
 });
+
+// Serves snugget-file://local/<path> for the code viewer's media previews.
+// Limited to media types so the scheme can't be used to read arbitrary files,
+// and honours Range requests — <video> needs them to seek, and Chromium won't
+// play some formats (e.g. .mov) at all without them.
+const MEDIA_MIME_BY_EXT = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  bmp: 'image/bmp',
+  ico: 'image/x-icon',
+  svg: 'image/svg+xml',
+  pdf: 'application/pdf',
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
+  ogv: 'video/ogg',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  m4a: 'audio/mp4',
+  aac: 'audio/aac',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  flac: 'audio/flac'
+};
+
+async function handleMediaFileRequest(request) {
+  const filePath = decodeURIComponent(new URL(request.url).pathname);
+  const mime = MEDIA_MIME_BY_EXT[path.extname(filePath).slice(1).toLowerCase()];
+  if (!mime) return new Response('Unsupported file type', { status: 403 });
+  let size;
+  try {
+    const stat = await fs.promises.stat(filePath);
+    if (!stat.isFile()) return new Response('Not a file', { status: 404 });
+    size = stat.size;
+  } catch {
+    return new Response('Not found', { status: 404 });
+  }
+  const headers = { 'Content-Type': mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' };
+  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') || '');
+  if (range && (range[1] || range[2])) {
+    // "bytes=-N" means the last N bytes.
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start >= size || start > end) {
+      return new Response(null, { status: 416, headers: { ...headers, 'Content-Range': `bytes */${size}` } });
+    }
+    const body = Readable.toWeb(fs.createReadStream(filePath, { start, end }));
+    return new Response(body, {
+      status: 206,
+      headers: { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': String(end - start + 1) }
+    });
+  }
+  const body = size === 0 ? null : Readable.toWeb(fs.createReadStream(filePath));
+  return new Response(body, { status: 200, headers: { ...headers, 'Content-Length': String(size) } });
+}
 
 ipcMain.handle('fs:write-file', (_event, { path: filePath, content }) => {
   try {
@@ -667,6 +737,7 @@ ipcMain.on('state:save', (_event, state) => {
 });
 
 app.whenReady().then(() => {
+  protocol.handle('snugget-file', handleMediaFileRequest);
   startArmyBus(() => mainWindow, ensurePromptChainScripts());
   createWindow();
 
