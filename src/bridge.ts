@@ -21,6 +21,8 @@ interface SnuggetBridge {
   openExternal: (url: string) => void;
   // Native macOS Open dialog for picking a folder; null when cancelled.
   chooseFolder: (startDir?: string) => Promise<string | null>;
+  // Native image picker; resolves to a data URL, or null when cancelled.
+  chooseImage: () => Promise<string | null>;
   listDirectory: (dirPath?: string) => Promise<DirListing>;
   // Code viewer (CodeViewer.tsx) — full file+dir listing per folder, and
   // plain-text read/write, distinct from listDirectory above (dirs only,
@@ -67,6 +69,7 @@ export const snugget: SnuggetBridge = window.snugget ?? {
   getMemory: async () => null,
   openExternal: () => {},
   chooseFolder: async () => null,
+  chooseImage: async () => null,
   listDirectory: async () => ({ path: '', parent: null, dirs: [] }),
   readCodeDir: async () => ({ path: '', entries: [] }),
   readCodeFile: async () => ({ path: '', error: 'not available outside Electron' }),

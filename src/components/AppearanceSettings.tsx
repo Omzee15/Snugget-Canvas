@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { ColorWheel } from './ColorWheel';
+import { snugget } from '../bridge';
 import { DEFAULT_CANVAS_BASE_COLOR, useStore } from '../store';
 
 const PRESET_COLORS = ['#174027', '#1a233d', '#17181b', '#7f3536', '#663710'];
@@ -6,8 +8,20 @@ const PRESET_COLORS = ['#174027', '#1a233d', '#17181b', '#7f3536', '#663710'];
 export function AppearanceSettings() {
   const canvasBaseColor = useStore((s) => s.canvasBaseColor);
   const canvasGridEnabled = useStore((s) => s.canvasGridEnabled);
+  const canvasBackgroundImage = useStore((s) => s.canvasBackgroundImage);
+  const [imageError, setImageError] = useState<string | null>(null);
 
   const close = () => useStore.getState().setAppearanceOpen(false);
+
+  const chooseBackground = async () => {
+    setImageError(null);
+    try {
+      const dataUrl = await snugget.chooseImage();
+      if (dataUrl) useStore.getState().setCanvasBackgroundImage(dataUrl);
+    } catch (err) {
+      setImageError(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   return (
     <div className="palette-overlay" onPointerDown={close}>
@@ -20,6 +34,7 @@ export function AppearanceSettings() {
               onClick={() => {
                 useStore.getState().setCanvasBaseColor(DEFAULT_CANVAS_BASE_COLOR);
                 useStore.getState().setCanvasGridEnabled(true);
+                useStore.getState().setCanvasBackgroundImage(null);
               }}
             >
               Reset
@@ -61,6 +76,27 @@ export function AppearanceSettings() {
                 />
               ))}
             </div>
+
+            <div className="kb-group-title appear-wheel-title">Background image</div>
+            <div className="appear-bg-row">
+              {canvasBackgroundImage && (
+                <img className="appear-bg-preview" src={canvasBackgroundImage} alt="" draggable={false} />
+              )}
+              <div className="appear-bg-actions">
+                <button className="claude-dir-browse" onClick={chooseBackground}>
+                  {canvasBackgroundImage ? 'Change image…' : 'Choose image…'}
+                </button>
+                {canvasBackgroundImage && (
+                  <button
+                    className="claude-dir-cancel"
+                    onClick={() => useStore.getState().setCanvasBackgroundImage(null)}
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+            {imageError && <div className="appear-bg-error">{imageError}</div>}
 
             <div className="kb-group-title appear-wheel-title">Custom color</div>
             <div className="appear-wheel-row">

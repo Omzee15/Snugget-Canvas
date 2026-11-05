@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('snugget', {
   getMemory: () => ipcRenderer.invoke('sys:memory'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   chooseFolder: (startDir) => ipcRenderer.invoke('fs:choose-dir', startDir),
+  chooseImage: () => ipcRenderer.invoke('fs:choose-image'),
   listDirectory: (dirPath) => ipcRenderer.invoke('fs:list-dir', dirPath),
   readCodeDir: (dirPath) => ipcRenderer.invoke('fs:read-dir', dirPath),
   readCodeFile: (filePath) => ipcRenderer.invoke('fs:read-file', filePath),

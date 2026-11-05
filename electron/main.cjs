@@ -477,28 +477,26 @@ ipcMain.handle('open-external', (_event, url) => {
   return shell.openExternal(url);
 });
 
-// Backs the in-canvas directory picker (e.g. for "which folder should Claude
-// Code start in") — listing directories ourselves avoids relying on the
-// native Open dialog, which showOpenDialog() sheets can render.
-ipcMain.handle('fs:list-dir', (_event, dirPath) => {
-  const home = app.getPath('home');
-  let target = typeof dirPath === 'string' && dirPath.trim() ? dirPath : home;
-  try {
-    if (!fs.statSync(target).isDirectory()) target = home;
-  } catch {
-    target = home;
-  }
-
-  let names = [];
-  try {
-    names = fs
-      .readdirSync(target, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
-      .map((entry) => entry.name)
-      .sort((a, b) => a.localeCompare(b));
-  } catch {
-    names = [];
-  }
+// Background image picker. Returns the chosen image as a data URL (same as
+// window images), so it lives in the saved state with no extra file handling.
+ipcMain.handle('fs:choose-image', async () => {
+  const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+  const options = {
+    title: 'Choose a background image',
+    properties: ['openFile'],
+    filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }]
+  };
+  const result = parent
+    ? await dialog.showOpenDialog(parent, options)
+    : await dialog.showOpenDialog(options);
+  if (result.canceled || result.filePaths.length === 0) return null;
+  const file = result.filePaths[0];
+  const size = fs.statSync(file).size;
+  if (size > 15 * 1024 * 1024) throw new Error('That image is larger than 15 MB.');
+  const ext = path.extname(file).slice(1).toLowerCase();
+  const mime = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
+  return `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`;
+});
 
   const parentPath = path.dirname(target);
   return {

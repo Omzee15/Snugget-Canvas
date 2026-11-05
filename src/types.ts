@@ -275,6 +275,8 @@ export interface PersistedState {
   canvasGridEnabled?: boolean;
   // Left sidebar folded down to its narrow icon column.
   sidebarCollapsed?: boolean;
+  // Custom canvas background, as a data URL (see AppearanceSettings.tsx).
+  canvasBackgroundImage?: string | null;
   // Saved agent templates (see AgentSelector.tsx).
   customAgents?: CustomAgent[];
   customRoles?: CustomRole[];
@@ -330,6 +332,7 @@ declare global {
       getMemory: () => Promise<MemoryInfo | null>;
       openExternal: (url: string) => void;
       chooseFolder: (startDir?: string) => Promise<string | null>;
+      chooseImage: () => Promise<string | null>;
       listDirectory: (dirPath?: string) => Promise<DirListing>;
       readCodeDir: (dirPath: string) => Promise<CodeDirListing>;
       readCodeFile: (filePath: string) => Promise<CodeFileResult>;

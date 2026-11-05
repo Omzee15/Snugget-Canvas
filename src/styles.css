@@ -3544,43 +3544,32 @@ body.dragging {
   color: var(--accent);
 }
 
-/* Real app icons from public/icons (see appIcons.tsx) — keep their own
-   aspect/padding rather than stretching into the old line-icon box. */
-.app-icon {
-  object-fit: contain;
-  flex-shrink: 0;
+.appear-bg-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 0 8px;
 }
 
-.favicon {
-  object-fit: contain;
-}
-
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-/* ---------- Code viewer (VS Code-style file tree + editor) ---------- */
-
+.appear-bg-preview {
+  width: 120px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
 .title-code-claude img,
 .title-code-terminal img {
-  width: 15px;
-  height: 15px;
-  border-radius: 3px;
-  object-fit: contain;
 }
 
-  position: relative;
+.appear-bg-actions {
   display: flex;
   gap: 8px;
 }
 
-  display: flex;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
+.appear-bg-error {
+  color: #e06c6c;
+  font-size: 12px;
+  padding-bottom: 6px;
 }
 
 .army-add-agent {

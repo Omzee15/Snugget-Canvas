@@ -91,6 +91,7 @@ export function CanvasView() {
   const activeDeskId = useStore((s) => s.activeDeskId);
   const canvasBaseColor = useStore((s) => s.canvasBaseColor);
   const canvasGridEnabled = useStore((s) => s.canvasGridEnabled);
+  const canvasBackgroundImage = useStore((s) => s.canvasBackgroundImage);
   const [marquee, setMarquee] = useState<{
     x: number;
     y: number;
@@ -452,7 +453,16 @@ export function CanvasView() {
   }, []);
 
   return (
-    <div className="canvas-area" ref={areaRef} style={{ background: canvasBaseColor }}>
+    <div
+      className={`canvas-area${dropHighlight ? ' drop-target' : ''}`}
+      ref={areaRef}
+      style={{
+        background: canvasBaseColor,
+        ...(canvasBackgroundImage
+          ? { backgroundImage: `url("${canvasBackgroundImage}")`, backgroundSize: 'cover', backgroundPosition: 'center' }
+          : {})
+      }}
+    >
       {desks.map((desk) => {
         const isActive = desk.id === activeDeskId;
         const vp = desk.viewport;

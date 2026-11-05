@@ -71,6 +71,7 @@ interface AppState {
   keybindingsOpen: boolean;
   canvasBaseColor: string;
   canvasGridEnabled: boolean;
+  canvasBackgroundImage: string | null;
   customAgents: CustomAgent[];
   // Agent selector overlay (AgentSelector.tsx), opened with Cmd+Shift+A.
   agentSelectorOpen: boolean;
@@ -180,6 +181,7 @@ interface AppState {
   setKeybindingsOpen: (open: boolean) => void;
   setCanvasBaseColor: (color: string) => void;
   setCanvasGridEnabled: (enabled: boolean) => void;
+  setCanvasBackgroundImage: (dataUrl: string | null) => void;
   addCustomAgent: (agent: CustomAgent) => void;
   removeCustomAgent: (id: string) => void;
   setAgentSelectorOpen: (open: boolean) => void;
@@ -230,6 +232,7 @@ export const useStore = create<AppState>((set, get) => ({
   keybindingsOpen: false,
   canvasBaseColor: DEFAULT_CANVAS_BASE_COLOR,
   canvasGridEnabled: true,
+  canvasBackgroundImage: null,
   customAgents: [],
   agentSelectorOpen: false,
   customRoles: [],
@@ -261,6 +264,7 @@ export const useStore = create<AppState>((set, get) => ({
       const keybindings = { ...DEFAULT_KEYBINDINGS, ...(saved?.keybindings ?? {}) };
       const canvasBaseColor = saved?.canvasBaseColor ?? DEFAULT_CANVAS_BASE_COLOR;
       const canvasGridEnabled = saved?.canvasGridEnabled ?? true;
+      const canvasBackgroundImage = saved?.canvasBackgroundImage ?? null;
       const customAgents = saved?.customAgents ?? [];
       const customRoles = saved?.customRoles ?? [];
       const armyLayouts = saved?.armyLayouts ?? [];
@@ -299,6 +303,7 @@ export const useStore = create<AppState>((set, get) => ({
           canvasBaseColor,
           canvasGridEnabled,
           sidebarCollapsed,
+          canvasBackgroundImage,
           customAgents,
           customRoles,
           armyLayouts,
@@ -318,6 +323,7 @@ export const useStore = create<AppState>((set, get) => ({
         canvasBaseColor,
         canvasGridEnabled,
         sidebarCollapsed,
+        canvasBackgroundImage,
         customAgents,
         customRoles,
         armyLayouts,
@@ -829,6 +835,7 @@ export const useStore = create<AppState>((set, get) => ({
 
   setCanvasBaseColor: (color) => set({ canvasBaseColor: color }),
   setCanvasGridEnabled: (enabled) => set({ canvasGridEnabled: enabled }),
+  setCanvasBackgroundImage: (dataUrl) => set({ canvasBackgroundImage: dataUrl }),
   addCustomAgent: (agent) => set((s) => ({ customAgents: [...s.customAgents, agent] })),
   removeCustomAgent: (id) => set((s) => ({ customAgents: s.customAgents.filter((a) => a.id !== id) })),
   setAgentSelectorOpen: (open) => set({ agentSelectorOpen: open }),
