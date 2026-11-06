@@ -4,7 +4,6 @@ import type {
   CodeFileResult,
   CodeWriteResult,
   DebuggerEventPayload,
-  DirListing,
   MemoryInfo,
   NativeAppKind,
   NativeFramePayload,
@@ -23,10 +22,8 @@ interface SnuggetBridge {
   chooseFolder: (startDir?: string) => Promise<string | null>;
   // Native image picker; resolves to a data URL, or null when cancelled.
   chooseImage: () => Promise<string | null>;
-  listDirectory: (dirPath?: string) => Promise<DirListing>;
   // Code viewer (CodeViewer.tsx) — full file+dir listing per folder, and
-  // plain-text read/write, distinct from listDirectory above (dirs only,
-  // used by the Claude/OpenCode "which folder" picker).
+  // plain-text read/write.
   readCodeDir: (dirPath: string) => Promise<CodeDirListing>;
   readCodeFile: (filePath: string) => Promise<CodeFileResult>;
   writeCodeFile: (filePath: string, content: string) => Promise<CodeWriteResult>;
@@ -70,7 +67,6 @@ export const snugget: SnuggetBridge = window.snugget ?? {
   openExternal: () => {},
   chooseFolder: async () => null,
   chooseImage: async () => null,
-  listDirectory: async () => ({ path: '', parent: null, dirs: [] }),
   readCodeDir: async () => ({ path: '', entries: [] }),
   readCodeFile: async () => ({ path: '', error: 'not available outside Electron' }),
   writeCodeFile: async () => ({ ok: false, error: 'not available outside Electron' }),

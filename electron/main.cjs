@@ -498,12 +498,24 @@ ipcMain.handle('fs:choose-image', async () => {
   return `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`;
 });
 
-  const parentPath = path.dirname(target);
-  return {
-    path: target,
-    parent: parentPath !== target ? parentPath : null,
-    dirs: names.map((name) => ({ name, path: path.join(target, name) }))
+// Folder picker for "which folder" prompts (Claude/OpenCode/code viewer/army
+// agents). Opens the native macOS Open dialog as a sheet on the main window,
+// so the user picks a folder in Finder and clicks Open. Resolves to the chosen
+// path, or null if the dialog was cancelled.
+ipcMain.handle('fs:choose-dir', async (_event, startDir) => {
+  const options = {
+    title: 'Choose a folder',
+    buttonLabel: 'Open',
+    properties: ['openDirectory', 'createDirectory']
   };
+  if (typeof startDir === 'string' && startDir.trim() && fs.existsSync(startDir)) {
+    options.defaultPath = startDir;
+  }
+  const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+  const result = parent
+    ? await dialog.showOpenDialog(parent, options)
+    : await dialog.showOpenDialog(options);
+  return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0];
 });
 
 // Backs the code viewer's file tree (CodeViewer.tsx). Lists both files and

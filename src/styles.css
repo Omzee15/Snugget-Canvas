@@ -2772,7 +2772,7 @@ body.dragging {
 }
 
 .claude-dir-picker-inner {
-  width: 380px;
+  width: 560px;
   max-width: 100%;
 }
 
@@ -2789,7 +2789,8 @@ body.dragging {
   gap: 8px;
 }
 
-.claude-dir-row input {
+.claude-dir-row input,
+.claude-dir-input {
   flex: 1;
   min-width: 0;
   height: 34px;
@@ -2803,7 +2804,13 @@ body.dragging {
   outline: none;
 }
 
-.claude-dir-row input:focus {
+.claude-dir-input {
+  display: block;
+  width: 100%;
+}
+
+.claude-dir-row input:focus,
+.claude-dir-input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
 }
@@ -2824,26 +2831,323 @@ body.dragging {
   color: var(--text);
 }
 
-.claude-dir-recents {
-  margin-top: 14px;
+/* Every selected folder as a chip; the Save / Save workspace button sits
+   below it with Open/Add folder. */
+.claude-open-box {
+  padding: 4px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
 }
 
-.claude-dir-recents-label {
+.claude-open-box-empty {
+  margin-top: 8px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.claude-open-box-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.claude-dir-save-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.claude-dir-save-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.claude-dir-save-btn.saved svg {
+  color: #f5c542;
+}
+
+.claude-dir-save-btn:disabled {
+  cursor: default;
+}
+
+/* Extra folders added with "Add folder…", started via --add-dir. */
+.claude-dir-extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.claude-dir-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 4px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.claude-dir-chip svg {
+  width: 12px;
+  height: 12px;
+  color: var(--text-dim);
+}
+
+.claude-dir-chip button {
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.claude-dir-chip button:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+.claude-ws-name-row {
+  margin-top: 8px;
+}
+
+.claude-ws-name-save {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.claude-ws-name-save:hover {
+  color: #fff;
+  filter: brightness(1.08);
+}
+
+.claude-ws-name-save:disabled {
+  opacity: 0.4;
+  cursor: default;
+  filter: none;
+}
+
+/* Recent (left) and Saved (right), styled after VS Code's Welcome page:
+   plain link lists rather than boxes. Stacks when the window is narrow. */
+.claude-dir-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px 32px;
+  margin-top: 22px;
+}
+
+.claude-dir-heading {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.claude-dir-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 0;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.claude-dir-link .claude-dir-name {
+  max-width: 100%;
+  color: var(--accent);
+}
+
+.claude-dir-link:hover .claude-dir-name {
+  text-decoration: underline;
+}
+
+.claude-dir-links-empty {
+  padding: 3px 0;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.claude-dir-more,
+.claude-dir-action-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.claude-dir-action-link {
+  margin-top: 10px;
+}
+
+.claude-dir-action-link svg {
+  width: 15px;
+  height: 15px;
+}
+
+.claude-dir-more:hover,
+.claude-dir-action-link:hover {
+  text-decoration: underline;
+}
+
+.claude-dir-column {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.claude-dir-section-label {
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.6px;
   color: var(--text-dim);
-  margin-bottom: 6px;
+  margin: 10px 0 6px;
   text-align: center;
 }
 
-.claude-dir-recents-list {
-  max-height: 160px;
+.claude-dir-list {
+  height: 180px;
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg);
   padding: 4px;
+}
+
+.claude-dir-list-empty {
+  padding: 18px 10px;
+  color: var(--text-dim);
+  font-size: 11px;
+  text-align: center;
+}
+
+.claude-dir-name {
+  flex-shrink: 0;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claude-dir-parent {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+/* A list row with trailing icon buttons (edit / remove), shown on hover. */
+.claude-dir-item {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+}
+
+.claude-dir-item:hover {
+  background: var(--panel-2);
+}
+
+.claude-dir-columns .claude-dir-item:hover {
+  background: none;
+}
+
+.claude-dir-item .dir-browser-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.claude-dir-item .dir-browser-row:hover {
+  background: none;
+}
+
+.claude-dir-static {
+  cursor: default;
+}
+
+.claude-dir-item-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 2px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 14px;
+  visibility: hidden;
+}
+
+.claude-dir-item-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.claude-dir-item:hover .claude-dir-item-btn {
+  visibility: visible;
+}
+
+.claude-dir-item-btn:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+.claude-ws-folders {
+  height: auto;
+  min-height: 60px;
+  max-height: 200px;
+  margin-bottom: 8px;
+}
+
+.claude-ws-badge {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--text-dim);
+  font-size: 10px;
+}
+
+.claude-ws-command {
+  display: block;
+  margin-top: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-dim);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .claude-dir-actions {
@@ -2878,52 +3182,6 @@ body.dragging {
   filter: brightness(1.08);
 }
 
-.dir-browser-path {
-  font-size: 11px;
-  color: var(--text-dim);
-  margin-bottom: 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
-}
-
-.dir-browser-toolbar {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  margin-bottom: 8px;
-}
-
-.dir-browser-toolbar button {
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--panel-2);
-  color: var(--text-dim);
-  cursor: pointer;
-  font-size: 11px;
-}
-
-.dir-browser-toolbar button:hover:not(:disabled) {
-  color: var(--text);
-}
-
-.dir-browser-toolbar button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.dir-browser-list {
-  max-height: 220px;
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  padding: 4px;
-}
-
 .dir-browser-row {
   display: flex;
   align-items: center;
@@ -2948,17 +3206,6 @@ body.dragging {
   height: 14px;
   color: var(--text-dim);
   flex-shrink: 0;
-}
-
-.dir-browser-empty {
-  padding: 16px;
-  text-align: center;
-  color: var(--text-dim);
-  font-size: 12px;
-}
-
-.dir-browser-error {
-  color: #e5484d;
 }
 
 .claude-dir-actions button:disabled {

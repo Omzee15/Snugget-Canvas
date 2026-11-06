@@ -63,6 +63,10 @@ export interface WindowNode {
   // session is live tears it down and respawns under the new account (see
   // Terminal.tsx's account-switch subscription).
   claudeAccountId?: string;
+  // Extra folders a Claude Code window was started with from a workspace
+  // (passed as --add-dir) — kept so a restore or account switch relaunches
+  // `claude` with the same folders.
+  claudeAddDirs?: string[];
   // True only while this window is the live OAuth-login flow for a
   // not-yet-confirmed new account (see requestAddClaudeAccount in apps.ts) —
   // gates ClaudeAccountAddConfirm's banner instead of the normal account badge.
@@ -208,17 +212,6 @@ export interface MemoryInfo {
   appBytes: number;
 }
 
-export interface DirEntry {
-  name: string;
-  path: string;
-}
-
-export interface DirListing {
-  path: string;
-  parent: string | null;
-  dirs: DirEntry[];
-}
-
 // Code viewer (CodeViewer.tsx) filesystem shapes — see fs:read-dir/read-file/
 // write-file in electron/main.cjs.
 export interface CodeEntry {
@@ -244,6 +237,15 @@ export interface CodeWriteResult {
   error?: string;
 }
 
+// A named set of folders, from anywhere on disk, that one Claude Code session
+// works across: started in dirs[0] as `claude --add-dir <each dir>` (see
+// claudeLaunchCommand in apps.ts).
+export interface ClaudeWorkspace {
+  id: string;
+  name: string;
+  dirs: string[];
+}
+
 export interface PersistedState {
   desks: Desk[];
   activeDeskId: string;
@@ -261,6 +263,10 @@ export interface PersistedState {
   // Up to the last 10 distinct directories Claude Code was started in, most
   // recent first — shown as quick picks in the same prompt.
   recentClaudeDirs?: string[];
+  // Folders the user starred in that prompt, shown under "Saved" beside the
+  // recents, plus named multi-folder workspaces (see ClaudeWorkspace).
+  savedClaudeDirs?: string[];
+  claudeWorkspaces?: ClaudeWorkspace[];
   // Registered Claude accounts (see ClaudeAccount) and which one new Claude
   // Code windows auto-pin to — empty/null means today's plain behavior
   // (inherited env, no CLAUDE_CONFIG_DIR override).
@@ -333,7 +339,6 @@ declare global {
       openExternal: (url: string) => void;
       chooseFolder: (startDir?: string) => Promise<string | null>;
       chooseImage: () => Promise<string | null>;
-      listDirectory: (dirPath?: string) => Promise<DirListing>;
       readCodeDir: (dirPath: string) => Promise<CodeDirListing>;
       readCodeFile: (filePath: string) => Promise<CodeFileResult>;
       writeCodeFile: (filePath: string, content: string) => Promise<CodeWriteResult>;

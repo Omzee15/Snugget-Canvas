@@ -7,6 +7,7 @@ import type {
   CustomRole,
   ArmyLayout,
   ClaudeAccount,
+  ClaudeWorkspace,
   Desk,
   Favorite,
   PersistedState,
@@ -67,6 +68,8 @@ interface AppState {
   wheelOrigin: { x: number; y: number } | null;
   lastClaudeDir: string;
   recentClaudeDirs: string[];
+  savedClaudeDirs: string[];
+  claudeWorkspaces: ClaudeWorkspace[];
   keybindings: Record<KeybindingId, string>;
   keybindingsOpen: boolean;
   canvasBaseColor: string;
@@ -170,6 +173,10 @@ interface AppState {
   closeWheel: () => void;
   setLastClaudeDir: (dir: string) => void;
   addRecentClaudeDir: (dir: string) => void;
+  toggleSavedClaudeDir: (dir: string) => void;
+  // Inserts, or replaces the workspace with the same id.
+  saveClaudeWorkspace: (ws: ClaudeWorkspace) => void;
+  removeClaudeWorkspace: (id: string) => void;
   addNotification: (n: AppNotification) => void;
   markNotificationsSeen: () => void;
   setNotificationsPanelOpen: (open: boolean) => void;
@@ -228,6 +235,8 @@ export const useStore = create<AppState>((set, get) => ({
   wheelOrigin: null,
   lastClaudeDir: '',
   recentClaudeDirs: [],
+  savedClaudeDirs: [],
+  claudeWorkspaces: [],
   keybindings: { ...DEFAULT_KEYBINDINGS },
   keybindingsOpen: false,
   canvasBaseColor: DEFAULT_CANVAS_BASE_COLOR,
@@ -259,6 +268,8 @@ export const useStore = create<AppState>((set, get) => ({
       const wheelSlots = emptyWheel().map((_, i) => saved?.wheelSlots?.[i] ?? null);
       const lastClaudeDir = saved?.lastClaudeDir ?? '';
       const recentClaudeDirs = saved?.recentClaudeDirs?.slice(0, 10) ?? [];
+      const savedClaudeDirs = saved?.savedClaudeDirs ?? [];
+      const claudeWorkspaces = saved?.claudeWorkspaces ?? [];
       // Merge over defaults so a newer app version's added shortcuts get their
       // default combo even when loading a save from before they existed.
       const keybindings = { ...DEFAULT_KEYBINDINGS, ...(saved?.keybindings ?? {}) };
@@ -299,6 +310,8 @@ export const useStore = create<AppState>((set, get) => ({
           wheelSlots,
           lastClaudeDir,
           recentClaudeDirs,
+          savedClaudeDirs,
+          claudeWorkspaces,
           keybindings,
           canvasBaseColor,
           canvasGridEnabled,
@@ -319,6 +332,8 @@ export const useStore = create<AppState>((set, get) => ({
         wheelSlots,
         lastClaudeDir,
         recentClaudeDirs,
+        savedClaudeDirs,
+        claudeWorkspaces,
         keybindings,
         canvasBaseColor,
         canvasGridEnabled,
@@ -774,6 +789,20 @@ export const useStore = create<AppState>((set, get) => ({
     set((s) => ({
       recentClaudeDirs: [dir, ...s.recentClaudeDirs.filter((d) => d !== dir)].slice(0, 10)
     })),
+  toggleSavedClaudeDir: (dir) =>
+    set((s) => ({
+      savedClaudeDirs: s.savedClaudeDirs.includes(dir)
+        ? s.savedClaudeDirs.filter((d) => d !== dir)
+        : [...s.savedClaudeDirs, dir]
+    })),
+  saveClaudeWorkspace: (ws) =>
+    set((s) => ({
+      claudeWorkspaces: s.claudeWorkspaces.some((w) => w.id === ws.id)
+        ? s.claudeWorkspaces.map((w) => (w.id === ws.id ? ws : w))
+        : [...s.claudeWorkspaces, ws]
+    })),
+  removeClaudeWorkspace: (id) =>
+    set((s) => ({ claudeWorkspaces: s.claudeWorkspaces.filter((w) => w.id !== id) })),
 
   addNotification: (n) =>
     set((s) => ({

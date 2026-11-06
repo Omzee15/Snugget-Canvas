@@ -249,7 +249,14 @@ export function openNativeTerminal(worldPos?: { x: number; y: number }, replaceI
 // overridable per-window via ClaudeAccountBadge once it's running.
 export function requestClaudeTerminal(worldPos?: { x: number; y: number }, replaceId?: string) {
   const defaultClaudeAccountId = useStore.getState().defaultClaudeAccountId ?? undefined;
-  openTerminal('Claude Code', 'claude', worldPos, true, true, defaultClaudeAccountId, replaceId);
+  return openTerminal('Claude Code', 'claude', worldPos, true, true, defaultClaudeAccountId, replaceId);
+}
+
+// The command a plain Claude Code window runs: bare `claude`, or with one
+// --add-dir per folder when it was started from a workspace (ClaudeWorkspace).
+export function claudeLaunchCommand(node: Pick<WindowNode, 'claudeAddDirs'>): string {
+  const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+  return ['claude', ...(node.claudeAddDirs ?? []).map((d) => `--add-dir ${quote(d)}`)].join(' ');
 }
 
 // OpenCode gets its own window the same way Claude Code does: a directory

@@ -11,6 +11,7 @@ import {
   observeArmyAgent
 } from '../army';
 import { windowIconSrc } from '../appIcons';
+import { claudeLaunchCommand } from '../apps';
 import { shortTaskTitle } from '../notificationText';
 import { snugget } from '../bridge';
 import { useStore, uid } from '../store';
@@ -626,7 +627,7 @@ export function Terminal({ deskId, node }: Props) {
         initialCommand = agentLaunchCommand(nodeRef.current);
       }
       if (!initialCommand && isFirstSpawnThisMount && nodeRef.current.isClaude) {
-        initialCommand = 'claude';
+        initialCommand = claudeLaunchCommand(nodeRef.current);
       }
       if (
         (nodeRef.current.isClaude && initialCommand?.startsWith('claude')) ||
