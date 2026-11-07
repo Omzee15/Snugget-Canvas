@@ -209,6 +209,9 @@ interface AppState {
   markAccountExhausted: (id: string, exhaustedUntil?: number) => void;
   markAccountOk: (id: string) => void;
   rotateToNextAvailableAccount: (currentAccountId: string | null) => string | null;
+  // Clears 'exhausted' on accounts whose reset time has passed. Only the
+  // status fields change — the account's login folder and sessions stay put.
+  expireClaudeAccountCooldowns: () => void;
   setClaudeAccountsOpen: (open: boolean) => void;
   openWindowGroupPicker: (worldPos?: { x: number; y: number }) => void;
   closeWindowGroupPicker: () => void;
@@ -942,15 +945,24 @@ export const useStore = create<AppState>((set, get) => ({
   // exhausted account whose cooldown has already passed back to 'ok' first —
   // returns the first available account other than the current one, or null
   // if nothing else can be rotated to (caller keeps the current account).
-  rotateToNextAvailableAccount: (currentAccountId) => {
+  expireClaudeAccountCooldowns: () => {
     const now = Date.now();
-    set((s) => ({
-      claudeAccounts: s.claudeAccounts.map((a) =>
-        a.status === 'exhausted' && a.exhaustedUntil !== undefined && a.exhaustedUntil <= now
-          ? { ...a, status: 'ok', exhaustedUntil: undefined }
-          : a
-      )
-    }));
+    set((s) => {
+      if (!s.claudeAccounts.some((a) => a.status === 'exhausted' && a.exhaustedUntil !== undefined && a.exhaustedUntil <= now)) {
+        return s;
+      }
+      return {
+        claudeAccounts: s.claudeAccounts.map((a) =>
+          a.status === 'exhausted' && a.exhaustedUntil !== undefined && a.exhaustedUntil <= now
+            ? { ...a, status: 'ok', exhaustedUntil: undefined }
+            : a
+        )
+      };
+    });
+  },
+
+  rotateToNextAvailableAccount: (currentAccountId) => {
+    get().expireClaudeAccountCooldowns();
     const pool = get().claudeAccounts;
     if (pool.length === 0) return null;
     const startIdx = Math.max(0, pool.findIndex((a) => a.id === currentAccountId));

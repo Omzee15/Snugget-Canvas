@@ -78,6 +78,15 @@ export default function App() {
     snugget.loadState().then((saved) => useStore.getState().hydrate(saved));
   }, []);
 
+  // Accounts marked "limited" go back to available once their reset time
+  // passes, even if no window rotates in the meantime.
+  useEffect(() => {
+    const expire = () => useStore.getState().expireClaudeAccountCooldowns();
+    expire();
+    const timer = setInterval(expire, 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
   // Debounced persistence of desks + active desk
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
