@@ -18,7 +18,7 @@ import { Sidebar } from './components/Sidebar';
 import { StatusBar } from './components/StatusBar';
 import { Toolbar } from './components/Toolbar';
 import { WindowGroupPicker } from './components/WindowGroupPicker';
-import { comboFromEvent, isModifierOnly } from './keybindings';
+import { comboFromEvent, hasModifier, isModifierOnly } from './keybindings';
 import { activeDesk, useStore } from './store';
 
 const isTyping = (el: EventTarget | null) =>
@@ -212,6 +212,21 @@ export default function App() {
         else if (s.bookmarksOpen) s.setBookmarksOpen(false);
         else if (s.wheelOpen) s.closeWheel();
         else if (combo === kb.deselect) s.select(null);
+        return;
+      }
+
+      // Not a text-editing key, so it works even while typing in an input.
+      if (combo === kb.sidebarToggle) {
+        e.preventDefault();
+        s.setSidebarCollapsed(!s.sidebarCollapsed);
+        return;
+      }
+
+      // Deselect can be any combo (Cmd+Escape by default). Modifier combos
+      // still work while typing in a text box; bare keys don't, so typing a
+      // letter in a note doesn't clear the selection.
+      if (combo === kb.deselect && (hasModifier(combo) || !isTyping(e.target))) {
+        s.select(null);
         return;
       }
 

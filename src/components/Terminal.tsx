@@ -16,7 +16,7 @@ import { shortTaskTitle } from '../notificationText';
 import { snugget } from '../bridge';
 import { useStore, uid } from '../store';
 import { canvasController } from '../canvasController';
-import { comboFromEvent } from '../keybindings';
+import { comboFromEvent, hasModifier } from '../keybindings';
 import type { WindowNode } from '../types';
 import '@xterm/xterm/css/xterm.css';
 
@@ -194,7 +194,7 @@ export function Terminal({ deskId, node }: Props) {
       // instead, same as any other in-app trigger.
       const combo = comboFromEvent(ev);
       const kb = useStore.getState().keybindings;
-      if (combo === kb.deselect) {
+      if (combo === kb.deselect && hasModifier(combo)) {
         useStore.getState().select(null);
         return false;
       }

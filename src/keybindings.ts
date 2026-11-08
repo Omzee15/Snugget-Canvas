@@ -17,6 +17,7 @@ export type KeybindingId =
   | 'shortcutWheel'
   | 'closeWindow'
   | 'createGroup'
+  | 'sidebarToggle'
   | 'agentSelector'
 
 export interface KeybindingDef {
@@ -34,6 +35,7 @@ export const KEYBINDING_DEFS: KeybindingDef[] = [
   { id: 'shortcutWheel', label: 'Open app wheel', category: 'General', default: 'w' },
   { id: 'closeWindow', label: 'Close selected window(s)', category: 'General', default: 'shift+backspace' },
   { id: 'createGroup', label: 'Group selected windows', category: 'General', default: 'cmd+g' },
+  { id: 'sidebarToggle', label: 'Collapse / expand sidebar', category: 'General', default: 'cmd+\\' },
   { id: 'toolSelect', label: 'Select / move tool', category: 'Canvas', default: 'v' },
   { id: 'toolHand', label: 'Hand (pan) tool', category: 'Canvas', default: 'h' },
   { id: 'zoomIn', label: 'Zoom in', category: 'Canvas', default: 'cmd+=' },
@@ -78,10 +80,20 @@ function baseKeyName(e: KeyboardEvent): string {
 
 // Building a combo string from a live keydown event — used both to match
 // against stored bindings and to record a new one during rebinding.
+// Some browsers (seen in Safari) report Escape with metaKey false even while
+// Cmd is held, so Cmd+Escape arrives as a bare Escape. Track the Cmd key's own
+// keydown/keyup and count it as held in that case.
+let cmdHeld = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (e) => { if (e.key === 'Meta') cmdHeld = true; }, true);
+  window.addEventListener('keyup', (e) => { if (e.key === 'Meta') cmdHeld = false; }, true);
+  window.addEventListener('blur', () => { cmdHeld = false; });
+}
+
 export function comboFromEvent(e: KeyboardEvent): string {
   const mods: string[] = [];
   if (e.altKey) mods.push('alt');
-  if (e.metaKey) mods.push('cmd');
+  if (e.metaKey || cmdHeld) mods.push('cmd');
   if (e.ctrlKey) mods.push('ctrl');
   if (e.shiftKey) mods.push('shift');
   mods.sort((a, b) => MODIFIER_ORDER.indexOf(a) - MODIFIER_ORDER.indexOf(b));
@@ -90,6 +102,12 @@ export function comboFromEvent(e: KeyboardEvent): string {
 
 // True when this keydown is purely a modifier being pressed (nothing to
 // record yet — wait for the actual key).
+// True when the combo includes Cmd, Ctrl or Alt. A bare key (or Shift+key)
+// is ordinary typing, so those shouldn't fire while a text field has focus.
+export function hasModifier(combo: string): boolean {
+  return /(^|\+)(alt|cmd|ctrl)\+/.test(combo);
+}
+
 export function isModifierOnly(e: KeyboardEvent): boolean {
   return ['Control', 'Meta', 'Alt', 'Shift'].includes(e.key);
 }

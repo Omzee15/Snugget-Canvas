@@ -20,6 +20,8 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let mainWindow = null;
+// Whether the Cmd key is down, from its own key events (see before-input-event).
+let cmdHeld = false;
 const terminalSessions = new Map();
 // The exact WebContents reference Electron hands us at guest creation (see
 // web-contents-created below), keyed by id — used instead of re-resolving
@@ -384,6 +386,9 @@ app.on('web-contents-created', (_event, contents) => {
 
   // Canvas zoom/delete shortcuts must work even while a guest app has keyboard focus
   contents.on('before-input-event', (event, input) => {
+    // Same Safari quirk as keybindings.ts: Escape can arrive without meta
+    // while Cmd is held, so track the Cmd key's own events.
+    if (input.key === 'Meta') cmdHeld = input.type === 'keyDown';
     if (input.type !== 'keyDown') return;
     if ((input.meta || input.control) && ['=', '+', '-', '0'].includes(input.key)) {
       event.preventDefault();
@@ -395,7 +400,7 @@ app.on('web-contents-created', (_event, contents) => {
       if (mainWindow) mainWindow.webContents.send('hotkey', { key: input.key, shift: true });
       return;
     }
-    if (input.meta && input.key === 'Escape') {
+    if ((input.meta || cmdHeld) && input.key === 'Escape') {
       event.preventDefault();
       if (mainWindow) mainWindow.webContents.send('hotkey', { key: 'Escape', meta: true });
     }
