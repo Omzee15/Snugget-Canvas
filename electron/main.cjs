@@ -6,7 +6,9 @@ app.setName('Snugget');
 const pty = require('node-pty');
 const path = require('path');
 const fs = require('fs');
-require('dotenv').config();
+// A packaged build carries the project's .env in its Resources folder (see
+// extraResources in package.json); in dev it's read from the project root.
+require('dotenv').config(app.isPackaged ? { path: path.join(process.resourcesPath, '.env') } : undefined);
 const googleAuth = require('./google-auth.cjs');
 const nativeMirror = require('./native-mirror.cjs');
 const { startArmyBus } = require('./army-bus.cjs');

@@ -13,7 +13,12 @@ const NATIVE_APP_BUNDLE_IDS = {
   vscode: 'com.microsoft.VSCode'
 };
 
-const BIN_PATH = path.join(__dirname, 'native', 'bin', 'mirror-helper');
+// In a packaged build the helper ships prebuilt outside the asar archive
+// (asarUnpack in package.json) — a binary inside app.asar can't be spawned.
+const BIN_PATH = path.join(__dirname, 'native', 'bin', 'mirror-helper').replace(
+  `app.asar${path.sep}`,
+  `app.asar.unpacked${path.sep}`
+);
 const SRC_PATH = path.join(__dirname, 'native', 'mirror-helper', 'MirrorHelper.swift');
 
 const sessions = new Map(); // windowId -> { proc, buffer }

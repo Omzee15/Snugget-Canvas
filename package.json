@@ -8,7 +8,9 @@
     "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
     "build": "vite build",
     "start": "npm run build && electron .",
-    "postinstall": "electron-rebuild -f -w node-pty"
+    "postinstall": "electron-rebuild -f -w node-pty",
+    "build:helper": "mkdir -p electron/native/bin && swiftc -parse-as-library -O -o electron/native/bin/mirror-helper electron/native/mirror-helper/MirrorHelper.swift",
+    "dist:mac": "pnpm build && pnpm build:helper && APPLE_KEYCHAIN_PROFILE=${APPLE_KEYCHAIN_PROFILE:-opthelper-notary} electron-builder --mac && ./scripts/notarize-dmg.sh"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
@@ -16,6 +18,7 @@
     "@xterm/xterm": "^6.0.0",
     "dotenv": "^17.4.2",
     "google-auth-library": "^10.9.1",
+    "highlight.js": "11.11.1",
     "node-pty": "^1.1.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -28,6 +31,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.0",
     "electron": "^38.0.0",
+    "electron-builder": "26.17.0",
     "typescript": "^5.6.3",
     "vite": "^5.4.11",
     "wait-on": "^8.0.1"
