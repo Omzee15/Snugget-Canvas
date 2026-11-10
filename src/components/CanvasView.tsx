@@ -62,8 +62,14 @@ const minorGridStyle = (vp: Viewport) => {
     // opacity:0 alone still paints a densely tiled gradient every frame at
     // low zoom (visible as flicker/jank under load) — visibility actually
     // skips paint while staying cheap to flip back, unlike display:none
-    // which would trigger layout.
-    visibility: hidden ? ('hidden' as const) : ('visible' as const)
+    // which would trigger layout. Only ever forced to 'hidden' here, never
+    // to 'visible': CSS visibility is inherited, but a child can locally
+    // override an ancestor's 'hidden' back to 'visible' — forcing 'visible'
+    // here would do exactly that for every desk's own grid regardless of
+    // whether its .desk-layer ancestor is the active (visible) one, which
+    // is how every desk's grid lines used to show through at once. Leaving
+    // it unset here instead lets it inherit .desk-layer's own visibility.
+    visibility: hidden ? ('hidden' as const) : undefined
   };
 };
 
@@ -81,7 +87,10 @@ const majorGridStyle = (vp: Viewport) => {
     backgroundSize: `${size}px ${size}px, ${size}px ${size}px`,
     backgroundPosition: `${vp.x}px ${vp.y}px, ${vp.x}px ${vp.y}px`,
     opacity: hidden ? 0 : 1,
-    visibility: hidden ? ('hidden' as const) : ('visible' as const)
+    // See minorGridStyle's comment — only ever forces 'hidden', never
+    // 'visible', so an inactive desk's own grid still inherits its
+    // .desk-layer ancestor's visibility:hidden instead of overriding it.
+    visibility: hidden ? ('hidden' as const) : undefined
   };
 };
 
@@ -112,7 +121,22 @@ export function CanvasView() {
   const commitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Keep the live viewport in sync when the active desk changes / hydrates.
+  // Also clears the PREVIOUSLY active desk's grid elements of the inline
+  // visibility:'visible' the per-frame apply() loop (below) leaves on them
+  // while a desk is active — apply() only ever touches the active desk's
+  // own refs, so switching away would otherwise leave that inline style in
+  // place and the now-inactive desk's grid would keep rendering on top of
+  // the new active one, through its own .desk-layer's visibility:hidden,
+  // the same way the initial-render bug this fixes used to.
+  const prevActiveDeskId = useRef(activeDeskId);
   useEffect(() => {
+    const prevRefs = layerRefs.current[prevActiveDeskId.current];
+    if (prevRefs && prevActiveDeskId.current !== activeDeskId) {
+      if (prevRefs.gridMinor) prevRefs.gridMinor.style.removeProperty('visibility');
+      if (prevRefs.gridMajor) prevRefs.gridMajor.style.removeProperty('visibility');
+    }
+    prevActiveDeskId.current = activeDeskId;
+
     const desk = useStore.getState().desks.find((d) => d.id === activeDeskId);
     if (desk) vpRef.current = { ...desk.viewport };
   }, [activeDeskId]);
@@ -127,19 +151,25 @@ export function CanvasView() {
       if (refs?.world) {
         refs.world.style.transform = `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})`;
       }
+      // This path only ever touches the ACTIVE desk's own refs (looked up
+      // by s.activeDeskId above), so forcing 'visible' here is safe — unlike
+      // minorGridStyle/majorGridStyle's own 'visibility' field (used for
+      // every desk's initial JSX render, active or not), which deliberately
+      // leaves the not-hidden case unset so an inactive desk's grid inherits
+      // its .desk-layer ancestor's visibility:hidden instead of overriding it.
       if (refs?.gridMinor) {
         const g = minorGridStyle(vp);
         refs.gridMinor.style.backgroundSize = g.backgroundSize;
         refs.gridMinor.style.backgroundPosition = g.backgroundPosition;
         refs.gridMinor.style.opacity = String(g.opacity);
-        refs.gridMinor.style.visibility = g.visibility;
+        refs.gridMinor.style.visibility = g.visibility ?? 'visible';
       }
       if (refs?.gridMajor) {
         const g = majorGridStyle(vp);
         refs.gridMajor.style.backgroundSize = g.backgroundSize;
         refs.gridMajor.style.backgroundPosition = g.backgroundPosition;
         refs.gridMajor.style.opacity = String(g.opacity);
-        refs.gridMajor.style.visibility = g.visibility;
+        refs.gridMajor.style.visibility = g.visibility ?? 'visible';
       }
     };
 

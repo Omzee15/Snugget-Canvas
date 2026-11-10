@@ -2951,7 +2951,7 @@ body.dragging {
   background: none;
   text-align: left;
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 
 .claude-dir-link .claude-dir-name {
@@ -2974,15 +2974,12 @@ body.dragging {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  text-align: left;
-  padding: 6px 8px;
-  background: none;
+  padding: 3px 0;
   border: none;
-  border-radius: 6px;
-  color: var(--text);
+  background: none;
+  color: var(--accent);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .claude-dir-action-link {

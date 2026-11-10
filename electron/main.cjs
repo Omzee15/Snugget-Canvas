@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, Menu, clipboard, session } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell, Menu, clipboard, session, protocol } = require('electron');
 // In dev (electron .), Electron shows its own binary's name ("Electron") in
 // the macOS menu bar/dock/system dialogs unless overridden — must be set
 // before app.whenReady() to take effect everywhere it's used.
