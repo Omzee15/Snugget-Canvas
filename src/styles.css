@@ -1798,6 +1798,32 @@ body.dragging {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
 
+.datetime-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  flex-shrink: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  font-size: 12px;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.datetime-date {
+  color: var(--text-dim);
+}
+
+.datetime-time {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .bell-btn {
   position: relative;
   width: 40px;

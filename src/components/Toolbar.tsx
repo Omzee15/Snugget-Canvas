@@ -270,6 +270,35 @@ function NotificationsBell() {
   );
 }
 
+function DateTimeBox() {
+  const [now, setNow] = useState(() => new Date());
+
+  // Tick on each minute boundary so the time flips exactly when the
+  // system clock does, without re-rendering every second.
+  useEffect(() => {
+    let timer: number;
+    const schedule = () => {
+      const d = new Date();
+      timer = window.setTimeout(() => {
+        setNow(new Date());
+        schedule();
+      }, 60_000 - (d.getSeconds() * 1000 + d.getMilliseconds()) + 50);
+    };
+    schedule();
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const date = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const time = now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
+  return (
+    <div className="datetime-box" title={now.toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })}>
+      <span className="datetime-date">{date}</span>
+      <span className="datetime-time">{time}</span>
+    </div>
+  );
+}
+
 function ActiveScreenBadge() {
   const badge = useStore((s) => {
     const desk = activeDesk(s);
@@ -344,6 +373,7 @@ export function Toolbar() {
 
       <div className="top-right">
         <ActiveScreenBadge />
+        <DateTimeBox />
         <NotificationsBell />
         <div className="zoom-controls">
           <button
