@@ -169,18 +169,22 @@ export interface Desk {
   viewport: Viewport;
 }
 
+export type NotificationKind = 'approval' | 'success' | 'question' | 'limit' | 'stopped' | 'info';
+
 export interface AppNotification {
   id: string;
   deskId: string;
   windowId: string;
   appTitle: string;
   favicon: string | null;
+  // The task this is about (Claude Code's own topic title when known);
+  // what kind of alert it is comes from `kind`.
   title: string;
   body: string;
   time: number;
-  // 'approval' notifications get quick-action buttons (Enter/Esc/y/n) that
-  // send a raw keystroke to the originating terminal's PTY.
-  kind?: 'approval' | 'success' | 'info';
+  // 'approval' and 'limit' notifications get quick-action buttons
+  // (Enter/Esc/y/n) that send a raw keystroke to the originating terminal's PTY.
+  kind?: NotificationKind;
   terminalId?: string | null;
 }
 

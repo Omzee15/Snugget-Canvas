@@ -13,6 +13,7 @@
 // durability — everything here lives only as long as the app is running.
 import { AGENT_ICON } from './appIcons';
 import { canvasController } from './canvasController';
+import { describeScreen } from './notificationText';
 import { activeDesk, uid, useStore } from './store';
 import type {
   AgentKind,
@@ -226,10 +227,10 @@ function reportTask(task: ArmyTask, kind: 'stopped' | 'attention', lines: string
     terminalId: agent.terminalId ?? null,
     appTitle: `@${handleOf(agent)}`,
     favicon: AGENT_ICON[agent.agentKind ?? 'custom'],
-    title: kind === 'stopped' ? `Stopped without replying (task #${task.id})` : `Needs your input (task #${task.id})`,
-    body: excerpt.replace(/^ {2}\| /gm, '') || what,
+    title: `Task #${task.id}`,
+    body: describeScreen(lines) || what,
     time: Date.now(),
-    kind: 'approval'
+    kind: kind === 'stopped' ? 'stopped' : 'approval'
   });
 }
 

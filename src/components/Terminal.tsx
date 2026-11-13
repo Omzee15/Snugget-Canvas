@@ -12,12 +12,12 @@ import {
 } from '../army';
 import { windowIconSrc } from '../appIcons';
 import { claudeLaunchCommand } from '../apps';
-import { shortTaskTitle } from '../notificationText';
+import { describeScreen, readableScreenLines, shortTaskTitle, taskTitleFromTerminalTitle } from '../notificationText';
 import { snugget } from '../bridge';
 import { useStore, uid } from '../store';
 import { canvasController } from '../canvasController';
 import { comboFromEvent, hasModifier } from '../keybindings';
-import type { WindowNode } from '../types';
+import type { NotificationKind, WindowNode } from '../types';
 import '@xterm/xterm/css/xterm.css';
 
 interface Props {
@@ -250,21 +250,67 @@ export function Terminal({ deskId, node }: Props) {
       return true;
     });
 
+    // Claude Code keeps the terminal title set to the current task's topic —
+    // remembered so notifications can say which task they're about.
+    let taskTitle = '';
+    const titleDisposable = xterm.onTitleChange((title) => {
+      const win = nodeRef.current;
+      if (!win.isClaude && !win.agentKind) return;
+      const topic = taskTitleFromTerminalTitle(title);
+      if (topic) taskTitle = topic;
+    });
+    const notificationTitle = (fallback?: string) => {
+      const win = nodeRef.current;
+      const folder = (currentCwd || win.cwd || '').split('/').filter(Boolean).pop();
+      return taskTitle || fallback || folder || win.title || 'Terminal';
+    };
+
     let lastAlertKind: 'success' | 'approval' | null = null;
+    let lastQuestionEventAt = 0;
     let lastAlertNormBody = '';
     let lastAlertAt = 0;
+    // The notification id notifyOnce most recently created, so a later scan
+    // can tell "the user dismissed it" (the store no longer has that id)
+    // apart from "we ourselves cleared it" (clearStaleApprovals / a fresh
+    // notifyOnce call, both of which update this alongside removing it).
+    let lastNotificationId: string | null = null;
+    // Set once a scan notices lastNotificationId is gone from the store
+    // without this effect having removed it — i.e. the user closed it via
+    // the bell panel/toast ×. Holds that exact kind+normBody so it stays
+    // suppressed for as long as the screen keeps showing the same content,
+    // overriding REALERT_MS (which only guards against a redraw echo, not
+    // "the user already saw and dismissed this"). Cleared the moment the
+    // content actually changes, so a genuinely new prompt/result still
+    // notifies normally.
+    let dismissedKind: 'success' | 'approval' | null = null;
+    let dismissedNormBody = '';
     const clearStaleApprovals = () => {
       const s = useStore.getState();
       s.notifications
-        .filter((n) => n.windowId === nodeRef.current.id && n.kind === 'approval')
+        .filter((n) => n.windowId === nodeRef.current.id && (n.kind === 'approval' || n.kind === 'limit'))
         .forEach((n) => s.removeNotification(n.id));
+      lastNotificationId = null;
     };
     // Shared dedup/cooldown gate: true if this kind+text (ignoring volatile
     // bits like a live elapsed-time counter, normalized by the caller) is
     // genuinely new, not the same alert reprinted by a cursor-blink/keystroke
-    // redraw. Also used by the rate-limit path so account rotation doesn't
-    // re-fire on every redraw of the same still-visible limit banner.
+    // redraw, and not something the user already dismissed while this exact
+    // content is still on screen. Also used by the rate-limit path so
+    // account rotation doesn't re-fire on every redraw of the same
+    // still-visible limit banner.
     const isNewAlert = (kind: 'success' | 'approval', normBody: string) => {
+      // The notification notifyOnce created last time is gone from the
+      // store, but we never removed it ourselves (lastNotificationId would
+      // already be null if we had) — the user must have dismissed it via
+      // the bell panel/toast. Remember this exact content as dismissed
+      // instead of treating "enough time has passed" as license to re-nag
+      // about something already acknowledged.
+      if (lastNotificationId && !useStore.getState().notifications.some((n) => n.id === lastNotificationId)) {
+        dismissedKind = lastAlertKind;
+        dismissedNormBody = lastAlertNormBody;
+        lastNotificationId = null;
+      }
+      if (kind === dismissedKind && normBody === dismissedNormBody) return false;
       const now = Date.now();
       if (kind === lastAlertKind && normBody === lastAlertNormBody && now - lastAlertAt < REALERT_MS) {
         return false;
@@ -279,23 +325,36 @@ export function Terminal({ deskId, node }: Props) {
     // "was this a genuinely new alert" use the return value instead of
     // calling isNewAlert a second time, which would consume the dedup state
     // twice for one screen update.
-    const notifyOnce = (kind: 'success' | 'approval', body: string, title?: string): boolean => {
-      if (!isNewAlert(kind, normalizeForCompare(body))) return false;
+    // `dedupText` is the raw screen snippet (what changes when the prompt
+    // does); `body` is the cleaned-up description actually shown.
+    const notifyOnce = (
+      kind: 'success' | 'approval',
+      dedupText: string,
+      body: string,
+      opts: { display?: NotificationKind; fallbackTitle?: string } = {}
+    ): boolean => {
+      if (!isNewAlert(kind, normalizeForCompare(dedupText))) return false;
       // A fresh approval prompt supersedes any earlier one still sitting in
       // the list for this terminal — only the latest ask is still relevant.
       if (kind === 'approval') clearStaleApprovals();
+      // New content entirely (not a dismissal replay) — any earlier
+      // dismissal no longer applies to what's being shown now.
+      dismissedKind = null;
+      dismissedNormBody = '';
       const win = nodeRef.current;
+      const id = uid();
+      lastNotificationId = id;
       useStore.getState().addNotification({
-        id: uid(),
+        id,
         deskId,
         windowId: win.id,
         terminalId: sessionId,
         appTitle: win.title || 'Terminal',
         favicon: win.favicon || windowIconSrc(win),
-        title: title ?? (kind === 'approval' ? 'Approval needed' : 'Task completed'),
+        title: notificationTitle(opts.fallbackTitle),
         body,
         time: Date.now(),
-        kind
+        kind: opts.display ?? kind
       });
       return true;
     };
@@ -439,10 +498,15 @@ export function Terminal({ deskId, node }: Props) {
       // An army agent sitting at its own input box is idle, not asking for
       // approval — Codex's `›` / Gemini's `>` would otherwise match PROMPT_RE.
       const agentIdle = !!agentKind && !stillWorking && isReadyForNextPrompt();
+      // Same for Claude Code sitting at its own empty input box — the bare
+      // `❯` line would otherwise match PROMPT_RE and raise a bogus
+      // "Approval needed" every time a session goes idle.
+      const claudeIdle = !agentKind && !!currentWindow()?.isClaude && !stillWorking && isReadyForNextPrompt();
       const promptShown =
         !inStartupGrace &&
         !stillWorking &&
         !agentIdle &&
+        !claudeIdle &&
         (PROMPT_RE.test(tail[tail.length - 1] ?? '') || PROMPT_RE.test(snippet));
       // Feeds the army's task tracking (src/army.ts) — this is how a
       // commander learns its agent stopped or is stuck without replying.
@@ -454,24 +518,42 @@ export function Terminal({ deskId, node }: Props) {
       // to take priority so it triggers rotation rather than just a plain
       // approval alert.
       if (!inStartupGrace && RATE_LIMIT_RE.test(snippet)) {
-        if (notifyOnce('approval', snippet)) triggerAccountRotation(snippet);
+        const limitLines = readableScreenLines(tail).filter((l) => RATE_LIMIT_RE.test(l) || RESET_TIME_RE.test(l));
+        const body = limitLines.join('\n') || describeScreen(tail);
+        if (notifyOnce('approval', snippet, body, { display: 'limit' })) triggerAccountRotation(snippet);
         return;
       }
       if (promptShown) {
-        notifyOnce('approval', snippet);
+        // The whole visible screen, not just the tail — a permission menu's
+        // question and the command it's about sit above its options.
+        notifyOnce('approval', snippet, describeScreen(lines));
         return;
       }
       // The screen no longer shows a prompt — whatever was pending got
       // answered or scrolled past, so any "Approval needed" alert for this
       // terminal is now stale.
       clearStaleApprovals();
+      // Back at the input box with Claude's last message ending in a
+      // question — it's waiting on an answer, not a permission.
+      // Skipped right after the OSC 9377 "question" event, which already
+      // raised its own notification for the same ask.
+      if (
+        claudeIdle &&
+        !inStartupGrace &&
+        Date.now() - lastQuestionEventAt > 60_000 &&
+        /\?$/.test(readableScreenLines(lines).at(-1) ?? '')
+      ) {
+        notifyOnce('approval', snippet, describeScreen(lines), { display: 'question' });
+      }
       // No per-task summary is available from a plain screen scan (unlike
       // the OSC 9377 path below, which gets Claude's own one-liner) — best
       // effort is shortening whatever line actually matched, so the title at
       // least hints at what finished instead of a bare "Task completed".
       if (!inStartupGrace && SUCCESS_RE.test(snippet)) {
         const matchedLine = tail.find((l) => SUCCESS_RE.test(l)) ?? snippet;
-        notifyOnce('success', snippet, shortTaskTitle(matchedLine));
+        notifyOnce('success', snippet, readableScreenLines([matchedLine])[0] ?? matchedLine.trim(), {
+          fallbackTitle: shortTaskTitle(matchedLine)
+        });
       }
       // Claude settled back into its idle input box — if a prompt is queued,
       // this is the reliable trigger to send it (doesn't depend on Claude
@@ -508,7 +590,9 @@ export function Terminal({ deskId, node }: Props) {
         // ensureGlobalClaudeInstructions in main.cjs) — surfaced as a short
         // notification title instead of the generic "Task completed", so the
         // user can tell what finished without opening the terminal.
-        if (payload.text) notifyOnce('success', payload.text, shortTaskTitle(payload.text));
+        if (payload.text) {
+          notifyOnce('success', payload.text, payload.text, { fallbackTitle: shortTaskTitle(payload.text) });
+        }
         // Routed through the same advanceChainIfReady gatekeeper as
         // scanIdleScreen (rather than shifting+sending directly) so the two
         // triggers can't race and each send a different queued item back to
@@ -516,6 +600,7 @@ export function Terminal({ deskId, node }: Props) {
         // too.
         advanceChainIfReady();
       } else if (payload.event === 'question') {
+        lastQuestionEventAt = Date.now();
         useStore.getState().addNotification({
           id: uid(),
           deskId,
@@ -523,10 +608,10 @@ export function Terminal({ deskId, node }: Props) {
           terminalId: sessionId,
           appTitle: win.title || 'Claude Code',
           favicon: win.favicon || windowIconSrc(win),
-          title: 'Question',
+          title: notificationTitle(),
           body: payload.text || 'Claude Code has a question.',
           time: Date.now(),
-          kind: 'approval'
+          kind: 'question'
         });
       }
       return true;
@@ -733,6 +818,7 @@ export function Terminal({ deskId, node }: Props) {
       onDataDisposable.dispose();
       onDataForPersist.dispose();
       oscHandler.dispose();
+      titleDisposable.dispose();
       promptChainOscHandler.dispose();
       unsubscribeChain();
       unsubscribeAccount();

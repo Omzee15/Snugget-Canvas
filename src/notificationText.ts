@@ -78,3 +78,52 @@ export function shortTaskTitle(summary: string, maxWords = 4): string {
   if (title && /^[a-z]/.test(title)) title = title[0].toUpperCase() + title.slice(1);
   return title || 'Task completed';
 }
+
+// Box-drawing, block elements (Claude Code's logo and rules) and braille
+// spinner frames — pure decoration once the screen is read back as text.
+const TUI_DECOR_RE = /[─-▟⠀-⣿]/g;
+// Status/selection glyphs a TUI prefixes a line with (spinners, ⏺ bullets,
+// ⎿ tool-result elbows, the ❯ menu cursor).
+const LEAD_MARKER_RE = /^[\s✢✳✶✻✽✺·•●○◐◑◒◓⏺⎿❯›>*]+/;
+// Lines that are UI chrome rather than anything the user needs to read.
+const NOISE_LINE_RES = [
+  /^Claude Code v\d/i,
+  /^Welcome to Claude Code/i,
+  /^(Opus|Sonnet|Haiku|Fable)\b.*·/i,
+  /^~?(\/[^/\n]+)+\/?$/,
+  /^Try "/,
+  /(\?\s*for shortcuts|esc to (cancel|interrupt|go back)|enter to (select|confirm)|tab to amend|shift\+tab to|ctrl\+\w to |auto-accept edits|bypass permissions|plan mode on|accept edits on|manual mode on)/i
+];
+
+function cleanLine(line: string): string {
+  return line.replace(TUI_DECOR_RE, ' ').replace(LEAD_MARKER_RE, '').replace(/\s+/g, ' ').trim();
+}
+
+// The visible screen with the decoration and chrome stripped, one readable
+// line per entry.
+export function readableScreenLines(lines: string[]): string[] {
+  return lines.map(cleanLine).filter((l) => l.length > 1 && !NOISE_LINE_RES.some((re) => re.test(l)));
+}
+
+// What a screen-scraped notification should say: for a prompt, the question
+// plus the few lines of context just above it (e.g. the command being
+// approved); otherwise the last few readable lines.
+export function describeScreen(lines: string[]): string {
+  const readable = readableScreenLines(lines);
+  const qIdx = readable.map((l) => /\?$/.test(l)).lastIndexOf(true);
+  if (qIdx >= 0) {
+    const context = readable.slice(Math.max(0, qIdx - 3), qIdx).filter((l) => !/^\d+\.\s/.test(l));
+    return [...context, readable[qIdx]].join('\n');
+  }
+  return readable.slice(-3).join('\n');
+}
+
+// Claude Code sets the terminal title (OSC 0/2) to the current task's topic,
+// prefixed with a spinner/status glyph. Returns that topic, or '' for a
+// generic title that doesn't name a task.
+export function taskTitleFromTerminalTitle(title: string): string {
+  const t = cleanLine(title);
+  if (!t || /^(claude( code)?|codex|gemini|opencode|zsh|bash|fish|sh)$/i.test(t)) return '';
+  if (/^\S+@\S+:/.test(t)) return '';
+  return t;
+}
