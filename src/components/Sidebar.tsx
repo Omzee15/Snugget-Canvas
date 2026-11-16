@@ -331,6 +331,9 @@ function SidebarFull() {
   return (
     <aside className="sidebar">
       <div className="sidebar-header">
+        <span className="sidebar-brand">
+          Snugget
+        </span>
         <CollapseToggle collapsed={false} />
       </div>
 

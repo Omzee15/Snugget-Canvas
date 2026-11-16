@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('snugget', {
   onOpenUrl: (cb) => ipcRenderer.on('open-url', (_e, url) => cb(url)),
   onHotkey: (cb) => ipcRenderer.on('hotkey', (_e, payload) => cb(payload)),
   getMemory: () => ipcRenderer.invoke('sys:memory'),
+  askHelper: (request) => ipcRenderer.invoke('helper:ask', request),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   chooseFolder: (startDir) => ipcRenderer.invoke('fs:choose-dir', startDir),
   chooseImage: () => ipcRenderer.invoke('fs:choose-image'),

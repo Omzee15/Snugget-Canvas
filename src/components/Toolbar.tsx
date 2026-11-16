@@ -5,6 +5,7 @@ import { formatCombo } from '../keybindings';
 import { activeDesk, useStore } from '../store';
 import { snugget } from '../bridge';
 import type { AppNotification, NotificationKind } from '../types';
+import { SPARKLE_PATH } from './SnuggetHelper';
 
 function timeAgo(t: number) {
   const s = Math.max(0, Math.round((Date.now() - t) / 1000));
@@ -386,6 +387,19 @@ export function Toolbar() {
           onClick={() => useStore.getState().setPaletteOpen(true)}
         >
           + Open
+        </button>
+        <button
+          className="helper-btn"
+          title={`Snugget helper (${formatCombo(kb.helper)})`}
+          onClick={() => {
+            const s = useStore.getState();
+            s.setHelperOpen(!s.helperOpen);
+          }}
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+            <path d={SPARKLE_PATH} />
+          </svg>
+          Ask
         </button>
       </div>
 

@@ -10,6 +10,7 @@ import { CanvasView } from './components/CanvasView';
 import { ClaudeAccountsSettings } from './components/ClaudeAccountsSettings';
 import { CommandPalette } from './components/CommandPalette';
 import { AgentSelector } from './components/AgentSelector';
+import { SnuggetHelper } from './components/SnuggetHelper';
 import { SaveLayoutDialog } from './components/SaveLayoutDialog';
 import { Dock } from './components/Dock';
 import { KeybindingsSettings } from './components/KeybindingsSettings';
@@ -72,6 +73,7 @@ export default function App() {
   const windowGroupPickerOpen = useStore((s) => s.windowGroupPickerOpen);
   const armyPickerOpen = useStore((s) => s.armyPickerOpen);
   const agentSelectorOpen = useStore((s) => s.agentSelectorOpen);
+  const helperOpen = useStore((s) => s.helperOpen);
   const layoutDialogGroupId = useStore((s) => s.layoutDialogGroupId);
 
   useEffect(() => {
@@ -161,6 +163,16 @@ export default function App() {
         useStore.getState().select(null);
         return;
       }
+      if (meta && key === '\\') {
+        const s = useStore.getState();
+        s.setSidebarCollapsed(!s.sidebarCollapsed);
+        return;
+      }
+      if (meta && key === 'j') {
+        const s = useStore.getState();
+        s.setHelperOpen(!s.helperOpen);
+        return;
+      }
       const c = canvasController.current;
       if (!c) return;
       if (key === '0') c.setZoomCenter(1);
@@ -211,6 +223,7 @@ export default function App() {
         else if (s.layoutDialogGroupId) s.closeLayoutDialog();
         else if (s.bookmarksOpen) s.setBookmarksOpen(false);
         else if (s.wheelOpen) s.closeWheel();
+        else if (s.helperOpen) s.setHelperOpen(false);
         else if (combo === kb.deselect) s.select(null);
         return;
       }
@@ -219,6 +232,15 @@ export default function App() {
       if (combo === kb.sidebarToggle) {
         e.preventDefault();
         s.setSidebarCollapsed(!s.sidebarCollapsed);
+        return;
+      }
+
+      // Like the sidebar toggle, works from inside a terminal or text box —
+      // as long as it has a modifier, so a bare-key binding doesn't fire
+      // while typing.
+      if (combo === kb.helper && (hasModifier(combo) || !isTyping(e.target))) {
+        e.preventDefault();
+        s.setHelperOpen(!s.helperOpen);
         return;
       }
 
@@ -334,6 +356,7 @@ export default function App() {
       <StatusBar />
       {paletteOpen && <CommandPalette />}
       {agentSelectorOpen && <AgentSelector />}
+      {helperOpen && <SnuggetHelper />}
       {layoutDialogGroupId && <SaveLayoutDialog />}
       {bookmarksOpen && <BookmarksPanel />}
       <ShortcutWheel />

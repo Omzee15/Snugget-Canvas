@@ -332,6 +332,16 @@ export interface DebuggerEventPayload {
   params: any;
 }
 
+// One headless Claude call for the Snugget helper (src/helper.ts).
+export interface HelperRequest {
+  systemPrompt: string;
+  prompt: string;
+  schema: object;
+  accountId?: string;
+}
+
+export type HelperResponse = { ok: true; data: unknown; home: string } | { ok: false; error: string };
+
 declare global {
   interface Window {
     snugget: {
@@ -340,6 +350,7 @@ declare global {
       onOpenUrl: (cb: (url: string) => void) => void;
       onHotkey: (cb: (payload: { key: string; shift?: boolean; meta?: boolean }) => void) => void;
       getMemory: () => Promise<MemoryInfo | null>;
+      askHelper: (request: HelperRequest) => Promise<HelperResponse>;
       openExternal: (url: string) => void;
       chooseFolder: (startDir?: string) => Promise<string | null>;
       chooseImage: () => Promise<string | null>;

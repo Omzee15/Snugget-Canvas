@@ -78,6 +78,7 @@ interface AppState {
   customAgents: CustomAgent[];
   // Agent selector overlay (AgentSelector.tsx), opened with Cmd+Shift+A.
   agentSelectorOpen: boolean;
+  helperOpen: boolean;
   // Custom army roles and saved army layouts (see army.ts).
   customRoles: CustomRole[];
   armyLayouts: ArmyLayout[];
@@ -192,6 +193,7 @@ interface AppState {
   addCustomAgent: (agent: CustomAgent) => void;
   removeCustomAgent: (id: string) => void;
   setAgentSelectorOpen: (open: boolean) => void;
+  setHelperOpen: (open: boolean) => void;
   addCustomRole: (role: CustomRole) => void;
   // Agents that had this role go back to Soldier.
   removeCustomRole: (id: string) => void;
@@ -247,6 +249,7 @@ export const useStore = create<AppState>((set, get) => ({
   canvasBackgroundImage: null,
   customAgents: [],
   agentSelectorOpen: false,
+  helperOpen: false,
   customRoles: [],
   armyLayouts: [],
   layoutDialogGroupId: null,
@@ -871,6 +874,7 @@ export const useStore = create<AppState>((set, get) => ({
   addCustomAgent: (agent) => set((s) => ({ customAgents: [...s.customAgents, agent] })),
   removeCustomAgent: (id) => set((s) => ({ customAgents: s.customAgents.filter((a) => a.id !== id) })),
   setAgentSelectorOpen: (open) => set({ agentSelectorOpen: open }),
+  setHelperOpen: (open) => set({ helperOpen: open }),
   addCustomRole: (role) => set((s) => ({ customRoles: [...s.customRoles, role] })),
   removeCustomRole: (id) =>
     set((s) => ({

@@ -12,6 +12,7 @@ require('dotenv').config(app.isPackaged ? { path: path.join(process.resourcesPat
 const googleAuth = require('./google-auth.cjs');
 const nativeMirror = require('./native-mirror.cjs');
 const { startArmyBus } = require('./army-bus.cjs');
+const { askHelper } = require('./helper.cjs');
 
 // The code viewer previews images, PDFs, video and audio straight from disk
 // through this scheme (see the handler in app.whenReady) — the renderer is
@@ -405,6 +406,13 @@ app.on('web-contents-created', (_event, contents) => {
     if ((input.meta || cmdHeld) && input.key === 'Escape') {
       event.preventDefault();
       if (mainWindow) mainWindow.webContents.send('hotkey', { key: 'Escape', meta: true });
+      return;
+    }
+    // Default sidebar toggle (Cmd+\\) and helper (Cmd+J); rebound combos
+    // aren't mirrored here.
+    if (input.meta && (input.key === '\\' || input.key.toLowerCase() === 'j')) {
+      event.preventDefault();
+      if (mainWindow) mainWindow.webContents.send('hotkey', { key: input.key.toLowerCase(), meta: true });
     }
   });
 
@@ -669,6 +677,10 @@ ipcMain.on('terminal:input', (_event, payload) => {
 ipcMain.on('terminal:resize', (_event, payload) => {
   resizeTerminalSession(payload.id, payload.cols, payload.rows);
 });
+
+ipcMain.handle('helper:ask', (_event, { accountId, ...request }) =>
+  askHelper({ ...request, configDir: accountId ? claudeAccountConfigDir(accountId) : undefined })
+);
 
 ipcMain.handle('terminal:destroy', (_event, id) => {
   destroyTerminalSession(id);

@@ -8,6 +8,8 @@ import type {
   NativeAppKind,
   NativeFramePayload,
   NativeMessagePayload,
+  HelperRequest,
+  HelperResponse,
   PersistedState
 } from './types';
 
@@ -17,6 +19,8 @@ interface SnuggetBridge {
   onOpenUrl: (cb: (url: string) => void) => void;
   onHotkey: (cb: (payload: { key: string; shift?: boolean; meta?: boolean }) => void) => void;
   getMemory: () => Promise<MemoryInfo | null>;
+  // One headless Claude call for the Snugget helper (src/helper.ts).
+  askHelper: (request: HelperRequest) => Promise<HelperResponse>;
   openExternal: (url: string) => void;
   // Native macOS Open dialog for picking a folder; null when cancelled.
   chooseFolder: (startDir?: string) => Promise<string | null>;
@@ -64,6 +68,7 @@ export const snugget: SnuggetBridge = window.snugget ?? {
   onOpenUrl: () => {},
   onHotkey: () => {},
   getMemory: async () => null,
+  askHelper: async () => ({ ok: false, error: 'not available outside Electron' }),
   openExternal: () => {},
   chooseFolder: async () => null,
   chooseImage: async () => null,

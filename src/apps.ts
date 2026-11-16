@@ -85,6 +85,43 @@ export function openApp(url: string, worldPos?: { x: number; y: number }, replac
   s.addWindow(desk.id, node, replaceId);
 }
 
+// Several sites at once (the Snugget helper), tiled in a grid around the
+// screen centre rather than cascading on top of each other — optionally
+// collected into one named group.
+export function openWebsites(urls: string[], groupName?: string) {
+  const s = useStore.getState();
+  const desk = activeDesk(s);
+  if (!desk || urls.length === 0) return;
+
+  const gap = 48;
+  const cols = Math.min(urls.length, 3);
+  const rows = Math.ceil(urls.length / cols);
+  const center = canvasController.current?.screenCenterToWorld() ?? { x: 0, y: 0 };
+  const originX = center.x - (cols * WEB_WINDOW_W + (cols - 1) * gap) / 2;
+  const originY = center.y - (rows * WEB_WINDOW_H + (rows - 1) * gap) / 2;
+  const baseZ = Math.max(0, ...desk.windows.map((win) => win.z)) + 1;
+  const groupId = groupName ? uid() : null;
+
+  const nodes: Omit<WindowNode, 'sidebarOrder'>[] = urls.map((raw, i) => {
+    const url = normalizeUrl(raw);
+    return {
+      id: uid(),
+      kind: 'web',
+      url,
+      title: titleForUrl(url),
+      favicon: null,
+      x: Math.round(originX + (i % cols) * (WEB_WINDOW_W + gap)),
+      y: Math.round(originY + Math.floor(i / cols) * (WEB_WINDOW_H + gap)),
+      w: WEB_WINDOW_W,
+      h: WEB_WINDOW_H,
+      z: baseZ + i,
+      groupId
+    };
+  });
+  if (groupId && groupName) s.addWindowGroup(desk.id, groupId, groupName, nodes);
+  else nodes.forEach((node) => s.addWindow(desk.id, node));
+}
+
 export function openBlankPage(worldPos?: { x: number; y: number }, replaceId?: string) {
   const s = useStore.getState();
   const desk = activeDesk(s);
@@ -240,6 +277,10 @@ export function requestStandaloneAgent(kind: 'claude' | 'codex' | 'gemini' | 'op
 
 export function openNativeTerminal(worldPos?: { x: number; y: number }, replaceId?: string) {
   openTerminal('Terminal', null, worldPos, undefined, undefined, undefined, replaceId);
+}
+
+export function openTerminalAt(cwd: string) {
+  return openTerminal('Terminal', null, undefined, undefined, undefined, undefined, undefined, undefined, cwd);
 }
 
 // Claude Code windows open immediately (same as any other window) but start
@@ -450,6 +491,7 @@ export function requestCodeViewer(worldPos?: { x: number; y: number }, replaceId
   };
   node.kind = 'code';
   s.addWindow(desk.id, node, replaceId);
+  return node.id;
 }
 
 // Called once a folder is chosen for a pending 'code' window (CodeDirPicker).
