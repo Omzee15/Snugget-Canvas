@@ -6,6 +6,33 @@ app.setName('Snugget');
 const pty = require('node-pty');
 const path = require('path');
 const fs = require('fs');
+const { Readable } = require('stream');
+
+// Started from inside another Claude Code session (e.g. `open` run from its
+// shell), Snugget inherits that session's markers, and every Claude started
+// in a Snugget terminal would then think it's a sub-session and stop saving
+// transcripts. None of these belong to Snugget itself.
+const INHERITED_SESSION_ENV = [
+  'CLAUDECODE',
+  'CLAUDE_PID',
+  'CLAUDE_EFFORT',
+  'CLAUDE_AGENT_SDK_VERSION',
+  'CLAUDE_CODE_ENTRYPOINT',
+  'CLAUDE_CODE_EXECPATH',
+  'CLAUDE_CODE_SESSION_ID',
+  'CLAUDE_CODE_CHILD_SESSION',
+  'CLAUDE_CODE_SESSION_ATTENDED',
+  'CLAUDE_CODE_MESSAGING_SOCKET',
+  'CLAUDE_CODE_MESSAGING_TOKEN',
+  'CLAUDE_CODE_SSE_PORT',
+  'CLAUDE_CODE_ENABLE_TASKS',
+  'CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING',
+  'CLAUDE_CODE_EMIT_STARTUP_TIMING',
+  'CLAUDE_CODE_STARTUP_FAILURE_RESULTS',
+  'CLAUDE_CODE_QUESTION_PREVIEW_FORMAT',
+  'ELECTRON_RUN_AS_NODE'
+];
+for (const key of INHERITED_SESSION_ENV) delete process.env[key];
 // A packaged build carries the project's .env in its Resources folder (see
 // extraResources in package.json); in dev it's read from the project root.
 require('dotenv').config(app.isPackaged ? { path: path.join(process.resourcesPath, '.env') } : undefined);
