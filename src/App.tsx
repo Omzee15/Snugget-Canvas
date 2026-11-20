@@ -6,6 +6,7 @@ import { closeArmyWindow, handleArmyRequest } from './army';
 import { AgentArmyPicker } from './components/AgentArmyPicker';
 import { AppearanceSettings } from './components/AppearanceSettings';
 import { BookmarksPanel } from './components/BookmarksPanel';
+import { CanvasHint } from './components/CanvasHint';
 import { CanvasView } from './components/CanvasView';
 import { ClaudeAccountsSettings } from './components/ClaudeAccountsSettings';
 import { CommandPalette } from './components/CommandPalette';
@@ -21,6 +22,7 @@ import { Toolbar } from './components/Toolbar';
 import { WindowGroupPicker } from './components/WindowGroupPicker';
 import { comboFromEvent, hasModifier, isModifierOnly } from './keybindings';
 import { activeDesk, useStore } from './store';
+import { copySelectedWindows, hasWindowClip, pasteWindows } from './windowClipboard';
 
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement &&
@@ -318,12 +320,35 @@ export default function App() {
     };
   }, []);
 
-  // Paste an image from the clipboard as a new canvas window. Skipped while
-  // focus is in a text input/textarea (e.g. the URL bar, a text-box window)
-  // so normal text paste there isn't hijacked.
+  // Cmd+C with windows selected (and no text selected anywhere) copies the
+  // windows themselves — see windowClipboard.ts. Comes through the Edit
+  // menu's copy role, so it never fires while a website or terminal has focus.
+  useEffect(() => {
+    const onCopy = (e: ClipboardEvent) => {
+      if (isTyping(e.target) || document.getSelection()?.toString()) return;
+      const text = copySelectedWindows();
+      if (text === null) return;
+      e.preventDefault();
+      e.clipboardData?.setData('text/plain', text);
+    };
+    window.addEventListener('copy', onCopy);
+    return () => window.removeEventListener('copy', onCopy);
+  }, []);
+
+  // Paste copied windows (under the cursor when it's over the canvas, else
+  // mid-screen), or an image from the clipboard as a new canvas window.
+  // Skipped while focus is in a text input/textarea (e.g. the URL bar, a
+  // text-box window) so normal text paste there isn't hijacked.
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       if (isTyping(e.target) || useStore.getState().paletteOpen) return;
+      if (hasWindowClip(e.clipboardData?.getData('text/plain') ?? '')) {
+        e.preventDefault();
+        const { x, y } = lastMouse.current;
+        const overCanvas = document.elementFromPoint(x, y)?.closest('.canvas-area');
+        pasteWindows(overCanvas ? canvasController.current?.screenToWorld(x, y) : undefined);
+        return;
+      }
       const items = e.clipboardData?.items;
       if (!items) return;
       const imageItem = Array.from(items).find((item) => item.type.startsWith('image/'));
@@ -365,6 +390,7 @@ export default function App() {
       {claudeAccountsOpen && <ClaudeAccountsSettings />}
       {windowGroupPickerOpen && <WindowGroupPicker />}
       {armyPickerOpen && <AgentArmyPicker />}
+      <CanvasHint />
     </div>
   );
 }

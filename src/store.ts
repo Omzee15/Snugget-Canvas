@@ -79,6 +79,8 @@ interface AppState {
   // Agent selector overlay (AgentSelector.tsx), opened with Cmd+Shift+A.
   agentSelectorOpen: boolean;
   helperOpen: boolean;
+  // Short-lived message shown over the canvas (e.g. "Copied 2 windows").
+  canvasHint: { text: string; at: number } | null;
   // Custom army roles and saved army layouts (see army.ts).
   customRoles: CustomRole[];
   armyLayouts: ArmyLayout[];
@@ -194,6 +196,7 @@ interface AppState {
   removeCustomAgent: (id: string) => void;
   setAgentSelectorOpen: (open: boolean) => void;
   setHelperOpen: (open: boolean) => void;
+  showCanvasHint: (text: string) => void;
   addCustomRole: (role: CustomRole) => void;
   // Agents that had this role go back to Soldier.
   removeCustomRole: (id: string) => void;
@@ -250,6 +253,7 @@ export const useStore = create<AppState>((set, get) => ({
   customAgents: [],
   agentSelectorOpen: false,
   helperOpen: false,
+  canvasHint: null,
   customRoles: [],
   armyLayouts: [],
   layoutDialogGroupId: null,
@@ -875,6 +879,7 @@ export const useStore = create<AppState>((set, get) => ({
   removeCustomAgent: (id) => set((s) => ({ customAgents: s.customAgents.filter((a) => a.id !== id) })),
   setAgentSelectorOpen: (open) => set({ agentSelectorOpen: open }),
   setHelperOpen: (open) => set({ helperOpen: open }),
+  showCanvasHint: (text) => set({ canvasHint: { text, at: Date.now() } }),
   addCustomRole: (role) => set((s) => ({ customRoles: [...s.customRoles, role] })),
   removeCustomRole: (id) =>
     set((s) => ({

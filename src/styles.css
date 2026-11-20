@@ -4704,3 +4704,31 @@ body.dragging {
   opacity: 0.4;
   cursor: default;
 }
+
+/* Copy / paste windows confirmation (CanvasHint.tsx) */
+.canvas-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  z-index: 600;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(20, 22, 28, 0.92);
+  color: #e8eaf0;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  animation: canvas-hint-in 0.16s ease-out;
+}
+
+@keyframes canvas-hint-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
