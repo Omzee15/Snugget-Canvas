@@ -188,6 +188,25 @@ export function Terminal({ deskId, node }: Props) {
         navigator.clipboard.writeText(xterm.getSelection()).catch(() => {});
         return false;
       }
+      // Mac word editing, like Terminal.app / iTerm's "Natural text
+      // editing": Option+←/→ jump a word, Option+Backspace deletes the word
+      // before the cursor and Option+Delete the one after. xterm.js sends
+      // modifier escape codes for these (ESC[1;3D etc.) that zsh, bash and
+      // Claude Code don't treat as word moves, so send the readline keys.
+      if (ev.altKey && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey) {
+        const wordKey: Record<string, string> = {
+          ArrowLeft: '\x1bb',
+          ArrowRight: '\x1bf',
+          Backspace: '\x17',
+          Delete: '\x1bd'
+        };
+        const seq = wordKey[ev.key];
+        if (seq) {
+          ev.preventDefault();
+          xterm.input(seq, true);
+          return false;
+        }
+      }
       // xterm's default handling stops propagation on keys it processes, so
       // App.tsx's window-level shortcut handler never sees them while a
       // terminal has focus — handle the modal-open ones directly here
