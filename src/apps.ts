@@ -517,6 +517,12 @@ function joinSourceGroup(deskId: string, sourceWindowId: string, newWindowId: st
   s.assignGroup(deskId, newWindowId, groupId);
 }
 
+// Centre point (what openTerminal / requestCodeViewer take) for a w×h window
+// placed just right of `source`, top edges aligned (plus `drop` px).
+function besideWindow(source: WindowNode, w: number, h: number, drop = 0) {
+  return { x: source.x + source.w + 40 + w / 2, y: source.y + drop + h / 2 };
+}
+
 // Code viewer titlebar buttons (CodeViewer.tsx): open a Claude Code or plain
 // Terminal window rooted at the same folder as the editor, grouped with it
 // (see joinSourceGroup) — opens beside the editor rather than replacing it,
@@ -525,7 +531,7 @@ export function openClaudeFromCodeViewer(deskId: string, sourceWindowId: string,
   const s = useStore.getState();
   const desk = s.desks.find((d) => d.id === deskId);
   const source = desk?.windows.find((w) => w.id === sourceWindowId);
-  const worldPos = source ? { x: source.x + source.w + 40, y: source.y } : undefined;
+  const worldPos = source ? besideWindow(source, 1000, 700) : undefined;
   const defaultClaudeAccountId = s.defaultClaudeAccountId ?? undefined;
   const newId = openTerminal(
     'Claude Code',
@@ -545,7 +551,19 @@ export function openTerminalFromCodeViewer(deskId: string, sourceWindowId: strin
   const s = useStore.getState();
   const desk = s.desks.find((d) => d.id === deskId);
   const source = desk?.windows.find((w) => w.id === sourceWindowId);
-  const worldPos = source ? { x: source.x + source.w + 40, y: source.y + source.h * 0.35 } : undefined;
+  const worldPos = source ? besideWindow(source, 1000, 700, 48) : undefined;
   const newId = openTerminal('Terminal', null, worldPos, false, false, undefined, undefined, undefined, cwd);
   if (newId) joinSourceGroup(deskId, sourceWindowId, newId);
+}
+
+// Terminal titlebar button: a code viewer rooted at the folder the terminal
+// is in right now (its live cwd, reported via OSC 7), grouped with it. The
+// Claude button next to it reuses openClaudeFromCodeViewer.
+export function openCodeViewerFromTerminal(deskId: string, sourceWindowId: string, dir: string) {
+  const desk = useStore.getState().desks.find((d) => d.id === deskId);
+  const source = desk?.windows.find((w) => w.id === sourceWindowId);
+  const newId = requestCodeViewer(source ? besideWindow(source, 1180, 760) : undefined);
+  if (!newId) return;
+  startCodeViewerAt(deskId, newId, dir);
+  joinSourceGroup(deskId, sourceWindowId, newId);
 }

@@ -3,6 +3,7 @@ import {
   CHROME_UA,
   normalizeUrl,
   openClaudeFromCodeViewer,
+  openCodeViewerFromTerminal,
   openDevToolsWindow,
   openInNativeBrowser,
   openTerminalFromCodeViewer,
@@ -564,6 +565,48 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor, inA
               >
                 {'</>'}
               </button>
+            )}
+            {isTerminal && !isArmyAgent && node.cwd && !node.pendingCwd && !node.pendingAccountSetup && (
+              <>
+                {/* Claude Code (or another agent CLI) already runs here, so
+                    offer a plain shell in its folder instead of another Claude. */}
+                {node.isClaude || node.agentKind ? (
+                  <button
+                    className="title-code-terminal"
+                    title={`Open Terminal in ${shortCwd(node.cwd)} (same group)`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openTerminalFromCodeViewer(deskId, node.id, node.cwd!);
+                    }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                  >
+                    <img src={ICONS.terminal} alt="" draggable={false} />
+                  </button>
+                ) : (
+                  <button
+                    className="title-code-claude"
+                    title={`Open Claude Code in ${shortCwd(node.cwd)} (same group)`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openClaudeFromCodeViewer(deskId, node.id, node.cwd!);
+                    }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                  >
+                    <img src={ICONS.claude} alt="" draggable={false} />
+                  </button>
+                )}
+                <button
+                  className="title-code-viewer"
+                  title={`Open code viewer in ${shortCwd(node.cwd)} (same group)`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openCodeViewerFromTerminal(deskId, node.id, node.cwd!);
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <img src={ICONS.vscode} alt="" draggable={false} />
+                </button>
+              </>
             )}
             {isCode && node.codeRootDir && !node.pendingCwd && (
               <>
