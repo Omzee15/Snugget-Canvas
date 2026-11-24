@@ -96,6 +96,18 @@ body,
   -webkit-app-region: drag;
 }
 
+/* Expanded sidebar: the brand (left) + collapse toggle (right) sit on their own row under
+   the traffic lights (at y 16–28, see trafficLightPosition in main.cjs),
+   lined up with them on the left; the space above stays a drag area. */
+.sidebar:not(.collapsed) .sidebar-header {
+  height: auto;
+  justify-content: flex-start;
+  padding: 40px 10px 6px 16px;
+}
+
+.sidebar:not(.collapsed) .sidebar-header .sidebar-toggle {
+  margin-left: auto;
+}
 
 .sidebar-brand {
   display: flex;
