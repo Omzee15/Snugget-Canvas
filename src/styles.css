@@ -4753,3 +4753,71 @@ body.dragging {
     transform: translate(-50%, 6px);
   }
 }
+
+/* Empty browser window: saved bookmarks instead of a blank page
+   (BlankBookmarks.tsx). Below .window-guard (z 5) so an unselected window
+   still selects on first click. */
+.blank-bookmarks {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow-y: auto;
+  padding: 22px 24px;
+  background: #14161a;
+  color: var(--text);
+}
+
+.blank-bookmarks-head {
+  margin-bottom: 14px;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.blank-bookmarks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+}
+
+.blank-bookmark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.blank-bookmark:hover {
+  background: var(--panel-2);
+  border-color: var(--accent, #4c8dff);
+}
+
+.blank-bookmark svg,
+.blank-bookmark img {
+  width: 28px;
+  height: 28px;
+}
+
+.blank-bookmark-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.blank-bookmarks-empty {
+  max-width: 360px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}

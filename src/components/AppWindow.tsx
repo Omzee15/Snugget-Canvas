@@ -18,6 +18,7 @@ import { formatCombo } from '../keybindings';
 import { activeDesk, uid, useStore } from '../store';
 import { ICONS, windowIconSrc } from '../appIcons';
 import { ArmyPorts, ArmyTitleControls } from './ArmyControls';
+import { BlankBookmarks } from './BlankBookmarks';
 import { ClaudeAccountAddConfirm } from './ClaudeAccountAddConfirm';
 import { ClaudeAccountBadge } from './ClaudeAccountBadge';
 import { ClaudeDirPicker } from './ClaudeDirPicker';
@@ -206,8 +207,7 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor, inA
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deskId, isBlank, node.id]);
 
-  const commitBlankUrl = () => {
-    const raw = draftUrl.trim();
+  const commitBlankUrl = (raw = draftUrl.trim()) => {
     if (!raw) return;
     const nextUrl = normalizeUrl(raw);
     setLoadedUrl(nextUrl);
@@ -743,6 +743,15 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor, inA
             allowpopups={'true' as unknown as boolean}
             useragent={CHROME_UA}
             preload={snugget.webviewPreload || undefined}
+          />
+        )}
+        {isBlank && !node.url && (
+          <BlankBookmarks
+            query={draftUrl}
+            onOpen={(url) => {
+              setDraftUrl(url);
+              commitBlankUrl(url);
+            }}
           />
         )}
       </div>
