@@ -27,6 +27,7 @@ import { DevToolsView } from './DevToolsView';
 import { NativeAppView } from './NativeAppView';
 import { PromptChain } from './PromptChain';
 import { Terminal } from './Terminal';
+import { WindowSizeMenu } from './WindowSizeMenu';
 import type { WindowNode } from '../types';
 
 const MIN_W = 280;
@@ -634,6 +635,7 @@ export const AppWindow = memo(function AppWindow({ deskId, node, groupColor, inA
                 </button>
               </>
             )}
+            {!isEmpty && <WindowSizeMenu deskId={deskId} node={node} rootRef={rootRef} />}
             <button
               className="close"
               title="Close window"

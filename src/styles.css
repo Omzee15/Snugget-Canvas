@@ -4821,3 +4821,61 @@ body.dragging {
   font-size: 13px;
   line-height: 1.5;
 }
+
+/* Device-size button + dropdown left of a window's × (WindowSizeMenu.tsx) */
+.window-size {
+  position: relative;
+}
+
+.titlebar-actions button.title-size svg {
+  width: 14px;
+  height: 14px;
+}
+
+.titlebar-actions button.title-size.open {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.window-size-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10;
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.titlebar-actions .window-size-menu button.window-size-item {
+  width: auto;
+  height: auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+}
+
+.titlebar-actions .window-size-menu button.window-size-item:hover,
+.titlebar-actions .window-size-menu button.window-size-item.active {
+  background: var(--panel-2);
+}
+
+.window-size-item.active span:first-child {
+  font-weight: 600;
+}
+
+.window-size-dims {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}

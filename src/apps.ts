@@ -20,7 +20,7 @@ export interface AppPreset {
 }
 
 // Default size for a newly opened website window (new window, favorites,
-// bookmarks, presets, typed URLs) — matches a MacBook Pro 16" display's
+// bookmarks, presets, typed URLs) — matches a 16-inch laptop display's
 // aspect ratio (3456x2234 native, ~1.547:1), scaled to a reasonable canvas
 // footprint rather than that panel's actual point size.
 export const WEB_WINDOW_W = 1040;
