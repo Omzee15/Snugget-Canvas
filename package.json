@@ -35,5 +35,58 @@
     "typescript": "^5.6.3",
     "vite": "^5.4.11",
     "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.omgupta.snugget",
+    "productName": "Snugget",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "!electron/native/mirror-helper/**",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "electron/native/bin/**",
+      "node_modules/node-pty/**"
+    ],
+    "extraResources": [
+      {
+        "from": ".env",
+        "to": ".env"
+      }
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png",
+      "identity": "Om Gupta (8HZ47NK2Y6)",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "notarize": true,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Web apps opened in Snugget can use your microphone, for example for calls.",
+        "NSCameraUsageDescription": "Web apps opened in Snugget can use your camera, for example for calls.",
+        "NSDesktopFolderUsageDescription": "Terminals, Claude Code and the code viewer in Snugget work with files in your Desktop folder.",
+        "NSDocumentsFolderUsageDescription": "Terminals, Claude Code and the code viewer in Snugget work with files in your Documents folder.",
+        "NSDownloadsFolderUsageDescription": "Terminals, Claude Code and the code viewer in Snugget work with files in your Downloads folder."
+      }
+    },
+    "dmg": {
+      "artifactName": "Snugget-${version}-${arch}.dmg",
+      "sign": true
+    }
   }
 }

@@ -31,7 +31,8 @@ export const ICONS = {
   agentArmy: iconSrc('agent-army.svg'),
   codex: iconSrc('codex.png'),
   gemini: iconSrc('gemini.png'),
-  opencode: iconSrc('opencode.png')
+  opencode: iconSrc('opencode.png'),
+  snugget: iconSrc('snugget.png')
 };
 
 export const AGENT_ICON: Record<AgentKind, string> = {

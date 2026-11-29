@@ -332,6 +332,7 @@ function SidebarFull() {
     <aside className="sidebar">
       <div className="sidebar-header">
         <span className="sidebar-brand">
+          <img className="sidebar-brand-icon" src={ICONS.snugget} alt="" draggable={false} />
           Snugget
         </span>
         <CollapseToggle collapsed={false} />

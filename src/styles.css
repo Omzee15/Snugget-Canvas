@@ -120,6 +120,12 @@ body,
   letter-spacing: 0.2px;
   user-select: none;
 }
+
+.sidebar-brand-icon {
+  width: 20px;
+  height: 20px;
+}
+
 .sidebar-toggle {
   display: flex;
   align-items: center;
