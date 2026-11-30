@@ -178,46 +178,6 @@ function ScreenRow({
   );
 }
 
-function GoogleConnect() {
-  const [connected, setConnected] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    snugget.googleStatus().then((s) => setConnected(s.connected));
-  }, []);
-
-  const connect = async () => {
-    setBusy(true);
-    setError(null);
-    const res = await snugget.googleSignIn();
-    setBusy(false);
-    setConnected(res.connected);
-    if (!res.connected) setError(res.error ?? 'Sign-in failed');
-  };
-
-  const disconnect = async () => {
-    setBusy(true);
-    const res = await snugget.googleSignOut();
-    setBusy(false);
-    setConnected(res.connected);
-  };
-
-  return (
-    <div className="google-connect">
-      <button
-        className="google-connect-btn"
-        disabled={busy}
-        onClick={connected ? disconnect : connect}
-        title={connected ? 'Disconnect Google account' : 'Connect Google (Gmail/Calendar read access)'}
-      >
-        {busy ? 'Working…' : connected ? 'Google connected' : 'Connect Google'}
-      </button>
-      {error && <div className="google-connect-error">{error}</div>}
-    </div>
-  );
-}
-
 function CollapseToggle({ collapsed }: { collapsed: boolean }) {
   return (
     <button
@@ -512,7 +472,6 @@ function SidebarFull() {
 function SidebarFooter() {
   return (
     <div className="sidebar-footer">
-      <GoogleConnect />
       <button
         className="sidebar-kb-settings"
         onClick={() => useStore.getState().setAppearanceOpen(true)}

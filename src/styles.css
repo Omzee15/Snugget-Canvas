@@ -528,36 +528,10 @@ kbd {
   font-size: 10px;
 }
 
-.google-connect {
-  margin-bottom: 4px;
-}
 
-.google-connect-btn {
-  width: 100%;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-size: 11px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-  text-align: left;
-}
 
-.google-connect-btn:hover {
-  border-color: var(--accent);
-}
 
-.google-connect-btn:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
 
-.google-connect-error {
-  color: #e5484d;
-  font-size: 10px;
-  margin-top: 4px;
-}
 
 /* ---------- Canvas ---------- */
 
